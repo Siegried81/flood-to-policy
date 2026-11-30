@@ -5,7 +5,7 @@
 geopandas>=1.2.0
 rasterio>=1.5.2
 rasterstats>=0.21.0
-affine>=3.0          # imported directly by src/validate.py
+affine>=3.0.1          # imported directly by src/validate.py
 shapely>=2.2.0
 # pyogrio and pyproj are capped on purpose (newest builds a Windows Smart App Control
 # policy still lets load; see .github/dependabot.yml, which ignores both). Do not raise.
@@ -27,20 +27,20 @@ Pillow>=13.0.0        # src/story_maps.py composites the basemap PNGs
 # LLM layer
 tiktoken>=0.14.0
 requests>=2.34.2
-anthropic>=2.12.0      # asked first when ANTHROPIC_API_KEY is set
-pyyaml>=6.0.3
+anthropic>=2.14.0      # asked first when ANTHROPIC_API_KEY is set
+pyyaml>=6.0.4
 python-dotenv>=1.2.4
 
 # API for the React UI
 fastapi>=0.165.0
-pydantic>=2.14       # imported directly by api/main.py, not only through fastapi
+pydantic>=2.14.4       # imported directly by api/main.py, not only through fastapi
 uvicorn>=0.54.0
-pypdf>=7.1.1          # the policy corpus includes PDFs
+pypdf>=7.2.0          # the policy corpus includes PDFs
 pyarrow>=26.0.1       # parquet keeps dtypes; CSV loses a NUTS code's leading zero
 
 # Workflow + optional tracing
 langgraph>=1.2.24
-langchain-core>=1.8.4
+langchain-core>=1.8.5
 
 # Agent access: intent-based MCP tools (api/mcp_server.py)
 mcp>=2.3.0
