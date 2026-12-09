@@ -387,6 +387,19 @@ def test_a_missing_ollama_model_stays_loud(monkeypatch, transcript):
         rag.complete_with_provider("prompt")
 
 
+def test_a_cut_off_ollama_draft_is_not_accepted(monkeypatch, transcript):
+    """Ollama marks a draft stopped by its token or context limit with
+    `done_reason: "length"`. Its last cited claim may be missing, so it is
+    refused like a truncated Groq or Claude answer."""
+    urls, replies = transcript
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    replies["11434"] = _Response(payload={"message": {"content": "Half a dra"},
+                                          "done_reason": "length"})
+
+    with pytest.raises(rag.EmptyCompletion, match="token limit"):
+        rag.complete_with_provider("prompt")
+
+
 def test_both_providers_down_names_both_failures(monkeypatch, transcript):
     """The Groq failure is kept as the chained context, so a traceback does not
     report only "localhost refused" when the real story is "no network at all"."""

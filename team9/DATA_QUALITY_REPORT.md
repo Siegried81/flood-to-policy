@@ -1,8 +1,7 @@
 # Data quality report: asset screening scores
 
-> **Stage 4 (30 Oct 2026):** these are the asset-screening quality numbers, now optional context layers of
-> `flood_map.html` (scenes 2 and 4); the separate `priority_map.html` is retired. `priority_map.py --summary`
-> still prints them.
+These are the asset-screening quality numbers behind the optional context layers of
+`flood_map.html` (scenes 2 and 4). `priority_map.py --summary` prints them.
 
 The numbers below come from `python priority_map.py --offline --summary` (build of 2026-10-29). Categories used:
 
@@ -31,10 +30,10 @@ area is never shown as "no assets".
 | Buildings (B) | GHS-OBAT R2024A | Points → hexagons | ≈ 2020 | **Incomplete**, patchy | Belgium is known to be undercounted, but the aggregate ratio does not show it (buildings per resident: BE 0.59, DE 0.43, NL 0.71), so the gaps are local. 324 hexagon neighbourhoods have ≥ 100 residents and 0 buildings | Those neighbourhoods: **B missing**, excluded and renormalised (P is a correlated proxy), range shown | 9 facilities and 33 infrastructure assets flagged `B_gap` (quality Low) |
 | Observed flooding (F) | Copernicus EMS EMSR517/518/520, flooded areas + flood traces | Vector polygons | July 2021 snapshots | **Outside coverage** beyond the mapped areas; under-detected in towns | 17,418 of 82,162 hexagons (21 %) are less than half mapped: BE 3,806, DE 11,831, NL 1,781. Belgium has no flood-trace products | **Unknown, never 0.** Areas grey. Assets unranked by default ("insufficient historical evidence") with an F = 0…1 range | 1,109 facilities and 1,746 infrastructure assets `F_unmapped`. Belgian "dry/near": 1,115 + 1,498 flagged `BE_detection` |
 | Facility presence and type | OSM | Feature | 2026 | **Incomplete**, varies by country | 8,157 facilities (DE 6,657, BE 1,231, NL 269). 455 unnamed. 419 social facilities without sub-type | Sub-type unknown → factor mid value, flag `type_assumed`. Missing facilities: not invented; their area remains in the hexagon layer | M only |
-| Hospital beds / care-home residents / pupils | OSM `capacity`, `beds` | — | — | **Unavailable**: 306 of 8,157 facilities have a tag, unverified | — | **Not used**, shown as "Unknown" | None |
+| Hospital beds / care-home residents / pupils | OSM `capacity`, `beds` | n/a | n/a | **Unavailable**: 306 of 8,157 facilities have a tag, unverified | n/a | **Not used**, shown as "Unknown" | None |
 | Infrastructure presence and class | OSM | Feature | 2026 | Incomplete | 11,156 assets. 3,109 with assumed sub-type (mostly substations without voltage) | Flag `type_assumed`, conservative factor 0.6 | M only |
-| Bridge condition, capacity, detours, dependencies, service areas | — | — | — | **Unavailable** | — | Not used, not invented; shown as "Data unavailable" | None |
-| 2021 vs today | OSM `start_date` | — | — | Rarely tagged | 39 facilities and 38 infrastructure assets may postdate July 2021. Rebuilt Ahr bridges usually carry no date | Flag `post_2021` | None on the score |
+| Bridge condition, capacity, detours, dependencies, service areas | n/a | n/a | n/a | **Unavailable** | n/a | Not used, not invented; shown as "Data unavailable" | None |
+| 2021 vs today | OSM `start_date` | n/a | n/a | Rarely tagged | 39 facilities and 38 infrastructure assets may postdate July 2021. Rebuilt Ahr bridges usually carry no date | Flag `post_2021` | None on the score |
 | EFAS hazard | CEMS EFAS | 3″ | Modelled return periods | Rivers > 500 km² catchment only | Model, not observation | Context layer only | None |
 
 ## 3. De-duplication (OSM)

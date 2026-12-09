@@ -1,5 +1,9 @@
 """Area planning priority (planning/priority.js, run with Node) against independently computed examples, and the
-fixed 400 m hexagon summary of the demand origins (planning/demand.py) on the real cached data."""
+fixed 400 m hexagon summary of the demand origins (planning/demand.py) on a small synthetic grid.
+
+The real inputs (map.py cache: flood, hexes) come from cloud storage and are never in a checkout, so the summary
+is checked on hand-built frames that exercise the same paths: a flood polygon spread over several inhabited
+hexagons, one over hexagons without residential buildings (the fallback origin), and one with no residents."""
 import json
 import math
 import shutil
@@ -79,20 +83,47 @@ def test_constant_gap_keeps_exposure_ranking():
 
 
 @pytest.fixture(scope="module")
-def real():
+def synthetic():
+    """Synthetic map.py caches on the real 400 m grid, placed in Belgium (EPSG:3035)."""
+    import geopandas as gpd
+    import shapely
+
     import map as M
-    missing = [n for n in ("flood", "aoi", "hexes", "pop") if not (M.CACHE / f"{n}.parquet").exists()]
-    if missing:
-        # prepare() would fall back to Google Cloud Storage; a test never does that.
-        pytest.skip(f"dev-machine data: {M.CACHE}/{{{','.join(missing)}}}.parquet")
-    d = M.prepare()
+
+    q0, r0 = (int(v[0]) for v in M.hex_index(np.array([3_950_000.0]), np.array([3_050_000.0])))
+    q, r = np.meshgrid(np.arange(q0, q0 + 4), np.arange(r0, r0 + 4))
+    q, r = q.ravel(), r.ravel()
+    # Residential buildings only in the first two rows; the last two rows have none.
+    n_res = np.where(r < r0 + 2, (q - q0 + 1) * 10, 0)
+    hexes = gpd.GeoDataFrame({"q": q, "r": r, "n_res": n_res, "country": np.where(q < q0 + 2, "BE", "DE")},
+                             geometry=M.hex_polygons(q, r), crs=dm.METRIC_CRS)
+    c = hexes.geometry.centroid
+    inhabited = c[hexes["n_res"] > 0]
+    empty = c[(hexes["n_res"] == 0) & (hexes["r"] == r0 + 3)]
+    flood = gpd.GeoDataFrame({"residents": [1000.0, 50.0, 0.0]}, geometry=[
+        shapely.box(inhabited.x.min(), inhabited.y.min(), inhabited.x.max(), inhabited.y.max()),  # several inhabited hexes
+        shapely.Point(empty.x.iloc[0], empty.y.iloc[0]).buffer(60),  # inside a hexagon with no building: fallback
+        shapely.Point(inhabited.x.iloc[0], inhabited.y.iloc[0]).buffer(60),  # no residents: dropped
+    ], crs=dm.METRIC_CRS)
+    d = {"flood": flood, "hexes": hexes}
     o = dm.build_demand(d["flood"], d["hexes"])
     hx, oh = dm.hex_summary(o, d["hexes"], M.hex_index, M.hex_polygons)
     return M, d, o, hx, oh
 
 
-def test_hex_summary_reconciles(real):
-    M, d, o, hx, oh = real
+def test_the_synthetic_grid_covers_both_origin_kinds(synthetic):
+    """Guards the fixture itself: without a fallback origin the check below would test nothing."""
+    _, d, o, hx, _ = synthetic
+    assert dm.check_demand(o, d["flood"]) == []
+    fallback = o[o["origin_id"].str.startswith("p")]
+    assert list(fallback["residents"]) == [50.0]
+    assert (o["origin_id"].str.startswith("h")).sum() >= 3
+    assert o["residents"].sum() == pytest.approx(1050.0)
+    assert set(hx["country"]) <= {"BE", "DE", ""}
+
+
+def test_hex_summary_reconciles(synthetic):
+    M, d, o, hx, oh = synthetic
     assert dm.check_hex_summary(hx, oh, o) == []
     assert hx["residents"].sum() == pytest.approx(d["flood"]["residents"].sum(), rel=1e-9)
     assert hx["hex_id"].is_unique and len(oh) == len(o)
@@ -102,7 +133,7 @@ def test_hex_summary_reconciles(real):
     assert (hx["hex_id"].to_numpy()[oh[fb]] == np.char.add(np.char.add("h", q.astype(str)), np.char.add("_", r.astype(str)))).all()
 
 
-def test_p99_is_fixed_quantile(real):
-    *_, hx, _ = real
+def test_p99_is_fixed_quantile(synthetic):
+    *_, hx, _ = synthetic
     v = np.sort(hx["residents"].to_numpy())
     assert dm.exposure_reference(hx) == pytest.approx(np.quantile(v[v > 0], 0.99))

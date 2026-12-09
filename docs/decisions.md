@@ -107,3 +107,9 @@ quoted from an older run can be placed.
 - **CI also runs the suite on Python 3.14**, the local venv's version, as a non-blocking job; 3.12 stays the gate.
 - **A unit covered below half by the hazard layer is not measured.** `MIN_HAZARD_COVERAGE` (0.5, `src/exposure.py`) joins the "coverage 0" rule in `scripts/build_exposure.py`. Only ES703 (El Hierro, 13 %) falls below it; it read 0 exposed at every period and now reads NaN. Unmeasured regions: EU-27 6 to 7, all countries 7 to 8. EU-27 RP100 exposure is unchanged (25,737,004).
 - **Footprint columns are empty where the footprint was never measured.** `context.parquet` gave the eight unmeasured regions 0 flooded hospitals, 0 flooded schools, 0 residual exposure and 0 built-up in the zone. `scripts/build_context.py` now masks those 34 columns from the exposure table (`exposure.mask_unmeasured_footprint`). The frozen tables were updated with the same two functions, not rebuilt: 9 exposure cells and 119 context cells changed, nothing else; EU-27 sums are unchanged because the masked values were 0.
+
+### 2026-12-09: Non-root Ollama, publish gate, tests that always run
+- **Ollama joins the cut-off rule.** A draft with `done_reason: length` raises `EmptyCompletion`, like Claude's `max_tokens` and Groq's `finish_reason: length`. The 2026-11-25 entry said "on every provider"; Ollama was not covered until now.
+- **A `v*` tag needs a green push run on main.** The gate counted any green `ci.yml` run for the commit, including a pull request run, so a commit green only on a PR branch could be released.
+- **flood-ollama runs as uid 10001 in k8s.** Its models move to `/home/ollama/.ollama`; fsGroup re-owns a PVC filled while it ran as root. Compose still runs it as root.
+- **Tests no longer skip for missing files.** The test image carries `Dockerfile`, `k8s/` and the workflows; Team 9 tests use a synthetic grid instead of cloud data. Container run: 1,246 passed, 10 skipped.

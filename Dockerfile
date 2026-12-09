@@ -50,7 +50,12 @@ WORKDIR /app
 COPY requirements.txt .
 # libexpat1: needed by the pyogrio/GDAL wheels at import, absent from python:3.12-slim.
 RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 && rm -rf /var/lib/apt/lists/*
-RUN pip install -r requirements.txt
+# The pip bundled with python:3.12-slim lags behind and carries known CVEs, and
+# it stays in the final image, so it is replaced by a pinned release first.
+# Pinned rather than "latest" so two builds of the same commit stay identical;
+# tests/test_dockerfile.py keeps the pin in place.
+RUN pip install "pip==26.3" \
+    && pip install -r requirements.txt
 
 # Unprivileged user; owns data/ so a bind mount and the RDH cache inherit it.
 RUN useradd --create-home --uid 10001 app \
@@ -97,7 +102,13 @@ COPY requirements-test.txt .
 USER root
 RUN pip install -r requirements-test.txt
 USER app
+# Read by tests/test_workflows.py.
+COPY --chown=app:app .github/workflows/ ./.github/workflows/
 COPY --chown=app:app tests/ ./tests/
+# Read by tests/test_dockerfile.py and tests/test_k8s_security.py, so the suite
+# checks the same files in the image as on the host.
+COPY --chown=app:app Dockerfile ./
+COPY --chown=app:app k8s/ ./k8s/
 CMD ["python", "-m", "pytest", "-q"]
 
 # --- The self-contained image ---------------------------------------------------

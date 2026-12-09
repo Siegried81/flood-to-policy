@@ -147,3 +147,14 @@ def test_facilities_note_reports_points_that_fall_in_no_region(tmp_path, monkeyp
     frame, note = build_context._facilities(admin, 0.5)
     assert frame["schools_total"].tolist() == [2]
     assert "1 in no region" in note
+
+
+def test_a_missing_exposure_table_says_the_footprint_is_unmasked(monkeypatch, tmp_path, capsys):
+    """Without the exposure table the context table keeps its 0s for units the
+    hazard map never covered. The build still runs, but it has to say so."""
+    import pandas as pd
+
+    monkeypatch.setattr(build_context, "EXPOSURE_OUT", tmp_path / "missing.parquet")
+    table = pd.DataFrame({"nuts_id": ["A"], "schools_flooded_rp100": [0.0]})
+    assert build_context._mask_unmeasured(table, "nuts_id").equals(table)
+    assert "not masked" in capsys.readouterr().out

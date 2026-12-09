@@ -76,9 +76,12 @@ def _mask_unmeasured(table: pd.DataFrame, key: str) -> pd.DataFrame:
     """Footprint columns to NaN where the exposure table measured nothing.
 
     Read off the frozen exposure table, so the two tables agree on which units
-    the hazard map covers; without it the context table is written as is.
+    the hazard map covers; without it the context table is written as is, and
+    the build says so, because its 0s then read as "measured, nothing flooded".
     """
     if not EXPOSURE_OUT.exists():
+        print(f"  warning: {_shown(EXPOSURE_OUT)} missing, footprint columns not masked "
+              "for units the hazard map does not cover")
         return table
     unmeasured = exposure.unmeasured_units(pd.read_parquet(EXPOSURE_OUT), key)
     return exposure.mask_unmeasured_footprint(table, unmeasured, key)

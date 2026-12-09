@@ -134,14 +134,19 @@ def test_png_palette_is_the_raster_classes():
     assert "#%02x%02x%02x" % rgb.getpixel((0, 1)) == story_maps.RASTER_CLASSES[4][0]
 
 
-@pytest.mark.parametrize("path", [X.OUT, X.WEB_OUT], ids=["data", "web-public"])
-def test_the_committed_artefact_carries_no_gisco_line(path):
-    if not path.exists():
-        # data/processed/ is committed, so a missing file there is a real failure;
-        # web/public/ is a build output (prebuild copies it) and may be absent.
-        if path == X.OUT:
-            pytest.fail(f"{path} is committed but missing")
-        pytest.skip(f"build output not present: {path}")
+def test_the_build_ships_the_committed_artefact():
+    """web/public/ is gitignored: the Vite prebuild step copies the committed file
+    there. The tests below check that committed file, so they cover what is served
+    only while the copy reads data/processed/ and writes the path the app fetches."""
+    script = (X.ROOT / "web" / "scripts" / "copy-event.mjs").read_text(encoding="utf-8")
+    assert '"../../data/processed/event_2021_web.json"' in script
+    assert '"../public/event_2021_web.json"' in script
+    assert X.OUT.relative_to(X.ROOT).as_posix() == "data/processed/event_2021_web.json"
+    assert X.WEB_OUT.relative_to(X.ROOT).as_posix() == "web/public/event_2021_web.json"
+
+
+def test_the_committed_artefact_carries_no_gisco_line():
+    path = X.OUT
     data = json.loads(path.read_text(encoding="utf-8"))
     assert not data["locator"]["nuts_d"]
     assert all(not (p["map"] or {}).get("nuts_d") for p in data["places"])
@@ -149,14 +154,8 @@ def test_the_committed_artefact_carries_no_gisco_line(path):
     assert not any("GISCO" in s or "EuroGeographics" in s for s in data["sources"])
 
 
-@pytest.mark.parametrize("path", [X.OUT, X.WEB_OUT], ids=["data", "web-public"])
-def test_the_built_artefact_is_compact_and_well_formed(path):
-    if not path.exists():
-        # data/processed/ is committed, so a missing file there is a real failure;
-        # web/public/ is a build output (prebuild copies it) and may be absent.
-        if path == X.OUT:
-            pytest.fail(f"{path} is committed but missing")
-        pytest.skip(f"build output not present: {path}")
+def test_the_built_artefact_is_compact_and_well_formed():
+    path = X.OUT
     assert path.stat().st_size <= X.MAX_BYTES
     data = json.loads(path.read_text(encoding="utf-8"))
     assert TOP_KEYS <= set(data)

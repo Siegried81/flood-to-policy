@@ -1,8 +1,8 @@
 # Technical deep dive
 
 How it works and why. Commands live in the [README](../README.md); the dated record of
-changes to what a figure means is [decisions.md](decisions.md). Figures here are measured on the frozen tables; re-derive
-them rather than quoting this page.
+changes to what a figure means is [decisions.md](decisions.md). Figures here are measured on the
+frozen tables: re-derive them rather than quoting this page.
 
 ## 1. Pipeline
 
@@ -68,7 +68,7 @@ answers "how many got wet"; vulnerability answers "who needs help first".
   additive over windows), `cells_counted`, `hazard_coverage`. `None` is not `0.0`:
   a unit the hazard raster does not cover must never read as a measured all-clear.
   Report `hazard_coverage` next to the count. The frozen `exposure.parquet` in git
-  predates `exposed_pop_observed` and does not carry it; a rebuild writes it. Zonal statistics use
+  does not carry `exposed_pop_observed`; a rebuild writes it. Zonal statistics use
   `all_touched=False` so a boundary cell is counted once.
 - **Windowing**: the build cuts the population grid, never the hazard raster; a
   population cell then belongs to exactly one window and the sums are additive whatever
@@ -138,7 +138,7 @@ demo needs the network. Doc figures are held to the code by
 
 | Fact | Where it comes from |
 |---|---|
-| <!-- numbers:tests_collected -->1,244<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
+| <!-- numbers:tests_collected -->1,256<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
 | <!-- numbers:sources_declared -->93<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->43<!-- /numbers --> licensed | `config/sources.yaml` entries |
 
 ## 8. Repository layout
@@ -160,15 +160,16 @@ demo needs the network. Doc figures are held to the code by
 
 - **Why Docker on Windows**: an application-control policy (Smart App Control) can
   block the native DLLs of rasterio, pyogrio, rasterstats and tiktoken, on some days and
-  not others. Re-measure before believing either state; the WSL2 venv or the image is
-  the route that does not depend on it. `pyogrio` and `pyproj` are capped for the same
-  reason (`.github/dependabot.yml` ignores them). CI gates on Python 3.12 like the image
-  and also runs 3.14, the local venv's version, as a non-blocking job.
+  not others. The WSL2 venv or the image does not depend on it. `pyogrio` and `pyproj`
+  are capped for the same reason (`.github/dependabot.yml` ignores them). CI gates on
+  Python 3.12 like the image and also runs 3.14, the local venv's version, as a
+  non-blocking job.
 - **Targets** (`Dockerfile`): `app` (code, small data files), `test` (+ pytest),
   `portable` (+ the whole `data/`, for an offline laptop).
 - **Memory**: the default `--stripes 10` reached 15.7 GB resident during RP100 against a
   16 GB WSL cap, and a continental pass can peak around 20 GB, so never run two at once.
-  Raise `--stripes` on a smaller machine: totals do not depend on the stripe count. An interrupted build resumes from the parked return periods.
+  Raise `--stripes` on a smaller machine: totals do not depend on the stripe count. An
+  interrupted build resumes from the parked return periods.
 - **Data `src.fetch` does not cover**: JRC Risk Data Hub (EU Login bearer token valid
   10 h; responses cached), EEA river basin districts (slow REST, cached in
   `data/processed/basins_cache/`), CDS hydrology projections
@@ -188,7 +189,8 @@ demo needs the network. Doc figures are held to the code by
 
 ## 10. What each figure means
 
-The dated reasons are in [decisions.md](decisions.md).
+The dated reasons are in [decisions.md](decisions.md); the limits are in
+[limitations.md](limitations.md).
 
 - Event numbers are inside the products' areas of interest only: outside is "not
   mapped", not dry. Say "buildings graded destroyed", not "homes destroyed".
@@ -197,7 +199,7 @@ The dated reasons are in [decisions.md](decisions.md).
 - Both UIs open on the 1-in-100-year flood and on the EU-27 (1,165 of the 1,345 NUTS3
   polygons of the GISCO 2024 file; the rest are EFTA and candidate countries).
 - `poverty_rate_pct` is a percentage at NUTS2 applied to NUTS3; `share_over_65` is a
-  fraction. Older frozen tables still call the former `poverty_rate`.
+  fraction. The frozen `exposure.parquet` still calls the former `poverty_rate`.
 - Population grids: E2020 for the event, E2025 at 1 km for Europe.
 - Climate figures are medians and quartiles of 16 chains under one pathway (RCP 8.5);
   "robust" means at least 80 % of members agree on the sign.

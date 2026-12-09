@@ -791,6 +791,10 @@ def _ollama(prompt: str, system: str) -> str:
         content = payload["message"]["content"]
     except KeyError as exc:
         raise EmptyCompletion("ollama sent a response with no message in it") from exc
+    # Same rule as Groq and Claude: a draft cut at the token or context limit
+    # may have lost its last cited claim, so it never passes as complete.
+    if payload.get("done_reason") == "length":
+        raise EmptyCompletion("ollama stopped at the token limit (done_reason: length)")
     return _text_or_raise(content, "ollama")
 
 
