@@ -1204,8 +1204,26 @@ with draft_tab:
                 # numbers in the draft are checked against below.
                 table_block = _table_header(len(prompt_table), view[key].nunique(), chosen) + table
                 prompt = rag.draft_prompt(question, table_block, fenced)
+                # Cleared before the call: if it fails, the earlier draft must not
+                # stay on screen, approvable under the new question.
+                for name in ("draft", "passages", "draft_table"):
+                    st.session_state.pop(name, None)
                 try:
                     completion = rag.complete(prompt)
+                except rag.TruncatedCompletion:
+                    # Before the catch-all: nothing was unreachable, the answer was
+                    # too long, so the reader is told what to change.
+                    completion = None
+                    st.error(
+                        "The model stopped at its token limit before the draft was "
+                        "finished. A cut draft is not kept: ask a narrower question. "
+                        "The local fallback model, used when the main provider fails "
+                        "or cuts the draft, has a lower limit."
+                    )
+                except rag.EmptyCompletion as exc:
+                    # A provider that answered with nothing is not unreachable.
+                    completion = None
+                    st.error(f"The model returned an empty completion ({exc}). Nothing was drafted.")
                 except Exception as exc:
                     # A dead provider, a rate limit, a 5xx from the model. Named as
                     # an upstream failure, because an unhandled traceback in front

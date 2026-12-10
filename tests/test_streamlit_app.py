@@ -821,6 +821,41 @@ def test_an_unreachable_provider_is_named_not_traced(monkeypatch):
     assert "connection refused" in said
 
 
+def test_a_failed_new_draft_does_not_leave_the_earlier_one_approvable(monkeypatch):
+    """A draft, then a new request cut at the token limit: the earlier draft used
+    to stay in session state, verified and approvable under the new question.
+    It is cleared before the call, and the cut is named rather than reported as
+    an unreachable provider."""
+    table = _nested_table()
+    with _frozen(table), _stubbed_model(monkeypatch, "Flood risk plans matter [S1]."):
+        app_test = _ask(table)
+        assert [b for b in app_test.button if b.label == "Approve for the brief"]
+        monkeypatch.setattr(rag, "complete", lambda *a, **k: (_ for _ in ()).throw(
+            rag.TruncatedCompletion("cut at the token limit")))
+        box = next(t for t in app_test.text_input if "decision-maker" in t.label)
+        box.set_value("a different question?").run()
+        next(b for b in app_test.button if b.label == "Draft this section").click().run()
+
+    assert app_test.exception == []
+    said = _texts(app_test)
+    assert "token limit" in said
+    assert "No model reachable" not in said
+    assert not [b for b in app_test.button if b.label == "Approve for the brief"]
+
+
+def test_a_provider_that_answered_nothing_is_not_called_unreachable(monkeypatch):
+    """`EmptyCompletion` used to fall into the catch-all and read as a network
+    outage; the provider did answer, with nothing in it."""
+    table = _nested_table()
+    with _frozen(table), _stubbed_model(monkeypatch, rag.EmptyCompletion("no choices")):
+        app_test = _ask(table)
+
+    assert app_test.exception == []
+    said = _texts(app_test)
+    assert "empty completion" in said
+    assert "No model reachable" not in said
+
+
 def test_a_real_answer_is_shown_with_its_verification(monkeypatch):
     """The draft never appears without the grounding score and any invalid
     citation beside it, so pressing approve is an informed act."""

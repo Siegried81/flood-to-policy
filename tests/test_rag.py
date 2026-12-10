@@ -927,6 +927,52 @@ def test_a_short_label_can_still_introduce_the_statement():
         "Gileppe dam works: I don't know."]
 
 
+# Labels and claims around the names a brief keeps in their own language (French,
+# Dutch, German and Spanish place and institution names in an English draft).
+@pytest.mark.parametrize("label", [
+    "Required funding", "Flooded hospitals", "Article 7 penalties", "Cost of the works",
+    "Housing needs", "Member States", "Financial means", "Funding required", "Upper bound",
+    "Annual reports", "Forest cover", "Damage reported", "EU mandates", "Plans adopted",
+    "Service public de Wallonie", "Plan PGRI Meuse",
+    "Waterschap Limburg dijkversterking", "Rijkswaterstaat Maas budget",
+    "Bezirksregierung Köln funding", "Ahr valley warnings",
+    "Confederación Hidrográfica del Ebro", "El Hierro exposure",
+    # Nouns and place-name words that are also on the verb list, or were:
+    "Frankfurt am Main", "Weil am Rhein", "Rio do Sul", "Plan no 7", "Lower reaches",
+    "Human remains", "Flooding May 2021", "Will County",
+])
+def test_a_noun_phrase_label_is_an_honest_gap(label):
+    sentence = f"{label}: I don't know."
+    assert rag.unknown_claims(sentence) == [sentence]
+    assert rag.uncited_sentences(sentence) == []
+
+
+@pytest.mark.parametrize("label", [
+    "Article 7 applies", "Belgium has no plan", "The map covers Liège", "Belgium adopted it",
+    "Article 7 isn't binding", "Germany must comply",
+    "Wallonie has no plan", "Liège requires dikes", "SPW lacks maps",
+    "Limburg is exempt", "Rijkswaterstaat reported nothing", "Valkenburg was evacuated",
+    "Köln never reported", "Ahrweiler should evacuate",
+    "El Hierro is uncovered", "Canarias lacks maps", "El Hierro means nothing",
+    "Water levels rose", "The Meuse rose", "Rain fell", "Damage grew", "Liège lost power",
+])
+def test_a_short_claim_before_the_colon_still_needs_its_marker(label):
+    """Four words were enough to pass a claim off as a label."""
+    sentence = f"{label}: I don't know."
+    assert rag.unknown_claims(sentence) == []
+    assert rag.uncited_sentences(sentence) == [sentence]
+
+
+@pytest.mark.parametrize("claim", [
+    "Erftstadt exceeded RP100",  # a participle: "Damage reported" is a label
+    "Water levels dropped",      # a verb the deny-list does not hold
+])
+def test_the_known_limits_still_read_as_a_label(claim):
+    """Pinned so they are not mistaken for coverage: with no grammar, a claim on a
+    participle or on an unlisted verb cannot be told from a label."""
+    assert rag.unknown_claims(f"{claim}: I don't know.") != []
+
+
 def test_a_hedge_in_other_words_is_still_an_uncited_claim():
     hedge = "The passages do not say how many km were rebuilt on the Vesdre."
     assert rag.unknown_claims(hedge) == []

@@ -469,8 +469,32 @@ _CANT_ANSWER = r"I\s+CAN['’]?T\s+ANSWER\s+THAT\s+WITH\s+THE\s+INFO(?:RMATION)?
 # show an uncited claim as an honest gap.
 _QUESTION_WORDS = (r"how|what|which|when|where|who|whom|whose|why|whether|is|are|was|"
                    r"were|does|do|did|can|could|has|have|had|will|would|should")
+# A label is a noun phrase, so from its second word on it may not hold a word that
+# only a statement has: an auxiliary or modal, a negation, a subject or object
+# pronoun, or a verb form that is not also a common noun or adjective. "Article 7
+# applies:" and "Belgium has no plan:" are claims; "Housing needs:", "Member
+# States:" and "Funding required:" are labels, which is why `needs`, `states` and
+# past participles are not listed. A claim built only on such an ambiguous word
+# ("Erftstadt exceeded RP100:") still reads as a label: a known limit of a check
+# that has no grammar.
+# It is a deny-list of English words, since drafts are written in English, so a
+# claim on a verb it does not list still passes ("Water levels dropped:"). Words
+# that are also nouns or sit inside place names are left out ("Lower reaches",
+# "Human remains", "Frankfurt am Main", "Rio do Sul", "Plan no 7"), and the list
+# matches lower case only, so a name such as "May 2021" or "Will County" is not
+# read as a modal.
+_NOT_IN_A_LABEL = (
+    r"is|are|was|were|be|been|being|has|have|had|does|did|can|could|will|would|"
+    r"shall|should|may|might|must|not|never|none|nothing|nobody|neither|nor|"
+    r"it|they|them|he|she|we|"
+    r"applies|requires|covers|shows|says|lacks|contains|exceeds|obliges|binds|"
+    r"exempts|allows|forbids|prohibits|adopts|publishes|fails|includes|seems|"
+    r"appears|holds|gets|makes|gives|takes|keeps|said|meant|showed|forbade|went|came|"
+    r"rose|fell|grew|lost|ran|broke|began|rises"
+)
+_LABEL_WORD = rf"(?!(?-i:{_NOT_IN_A_LABEL})\b|[^\s.:;,]*n['’]t\b)[^\s.:;,]+"
 _DONT_KNOW_RE = re.compile(
-    rf"(?:(?:(?:{_QUESTION_WORDS})\b[^.:;,]{{0,120}}|(?:[^\s.:;,]+\s+){{0,3}}[^\s.:;,]+)"
+    rf"(?:(?:(?:{_QUESTION_WORDS})\b[^.:;,]{{0,120}}|[^\s.:;,]+(?:\s+{_LABEL_WORD}){{0,3}})"
     rf"\s*:\s*)?[\W_]*"
     rf"(?:I\s+DON['’]?T\s+KNOW(?:\s*[:,;-]\s*{_CANT_ANSWER})?|{_CANT_ANSWER})"
     r"(?:\s+(?:about|regarding|on|for|whether|how)\b[^,;:.]*)?[\W_]*",
