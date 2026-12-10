@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { approve, draft as requestDraft } from "../api.js";
 
 /**
@@ -24,8 +24,15 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
   // Edits to an earlier draft, kept after a failed request so the person can
   // copy them. Shown read-only: they belong to the earlier question.
   const [unsent, setUnsent] = useState(null);
+  // One request at a time, drafting or approving. A second one started meanwhile
+  // (Enter while a draft is pending, Draft while an approval is pending) could
+  // land on a different draft: an approval marking the new draft approved, or a
+  // second failure overwriting the edits kept by the first. A ref, not state, so
+  // two presses inside one render cannot both get through.
+  const busy = useRef(false);
 
   const run = async () => {
+    if (busy.current) return;
     // Only real edits that were not approved are kept (an approved text is
     // stored already), and a second failure keeps the ones already held.
     const kept = result && !approved && edited !== (result.draft ?? "") ? edited : unsent;
@@ -37,6 +44,8 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
     // screen, approvable under the new question.
     setResult(null);
     setEdited("");
+    // Taken right before the try, so it is always released.
+    busy.current = true;
     try {
       const body = await requestDraft(question, returnPeriod);
       setResult(body);
@@ -46,15 +55,19 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
       setError(e.message);
       setUnsent(kept);
     } finally {
+      busy.current = false;
       setState("idle");
     }
   };
 
   const send = async () => {
+    if (busy.current) return;
+    setState("approving");
     setError(null);
     // Cleared first: a chip from an earlier approval must not sit beside this
     // attempt's error.
     setApproved(null);
+    busy.current = true;
     try {
       // The edited text is sent exactly as the human left it. It is deliberately
       // never passed back through the model to polish, which would hand the last
@@ -65,6 +78,9 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
       setVerification(body.verification ?? null);
     } catch (e) {
       setError(e.message);
+    } finally {
+      busy.current = false;
+      setState("idle");
     }
   };
 
@@ -87,7 +103,7 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
           placeholder="Which regions should be prioritised for a warning system, and why?"
           aria-label="The decision-maker's question"
         />
-        <button onClick={run} disabled={!question || state === "working"}>
+        <button onClick={run} disabled={!question || state !== "idle"}>
           {state === "working" ? "Drafting…" : "Draft"}
         </button>
       </div>
@@ -194,6 +210,7 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
               setVerification(null);
             }}
             rows={12}
+            readOnly={state === "approving"}
             aria-label="Draft, editable"
           />
 
@@ -213,9 +230,9 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
             <button
               className="primary"
               onClick={send}
-              disabled={!edited.trim() || (approveTokenRequired && !token)}
+              disabled={!edited.trim() || state !== "idle" || (approveTokenRequired && !token)}
             >
-              Approve for the brief
+              {state === "approving" ? "Approving…" : "Approve for the brief"}
             </button>
             {weak && (
               <span className="caption warn-text">

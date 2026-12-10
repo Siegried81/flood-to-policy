@@ -609,6 +609,24 @@ def test_a_failed_draft_request_keeps_the_unsent_edits_read_only():
     assert "approve(edited" in panel and "approve(unsent" not in panel
 
 
+def test_the_draft_panel_runs_one_request_at_a_time():
+    """A draft or approval started while another is pending could land on a
+    different draft: a late approval marking the new draft approved, or a second
+    failed draft overwriting the edits the first one kept. Both handlers return
+    early while a request is in flight, and the controls say so."""
+    panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    for handler in ("const run = async", "const send = async"):
+        body = panel[panel.index(handler):]
+        assert body.index("if (busy.current) return;") < body.index("await ")
+        # Taken right before the try, so nothing can throw between and leave it set.
+        assert "busy.current = true;\n    try {" in body[:body.index("await ")]
+        assert "busy.current = false" in body[body.index("finally"):body.index("};")]
+    assert 'disabled={!question || state !== "idle"}' in panel
+    assert 'readOnly={state === "approving"}' in panel
+    assert 'state !== "idle" || (approveTokenRequired' in panel
+    assert '"Approving…"' in panel, "a pending approval says so"
+
+
 def test_no_table_is_a_404_that_says_how_to_build_one(tmp_path, monkeypatch):
     """The 404 has to name something the reader can RUN. It used to name the
     function `exposure_by_return_period`, which is a library call and not how the
