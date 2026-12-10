@@ -108,7 +108,8 @@ COPY --chown=app:app tests/ ./tests/
 # Read by tests/test_dockerfile.py and tests/test_k8s_security.py, so the suite
 # checks the same files in the image as on the host.
 COPY --chown=app:app Dockerfile ./
-COPY --chown=app:app k8s/ ./k8s/
+# By name, never the folder: a filled-in Secret is written next to it.
+COPY --chown=app:app k8s/flood-to-policy.yaml ./k8s/
 CMD ["python", "-m", "pytest", "-q"]
 
 # --- The self-contained image ---------------------------------------------------

@@ -396,7 +396,7 @@ def test_a_cut_off_ollama_draft_is_not_accepted(monkeypatch, transcript):
     replies["11434"] = _Response(payload={"message": {"content": "Half a dra"},
                                           "done_reason": "length"})
 
-    with pytest.raises(rag.EmptyCompletion, match="token limit"):
+    with pytest.raises(rag.TruncatedCompletion, match="token limit"):
         rag.complete_with_provider("prompt")
 
 
@@ -474,7 +474,7 @@ def test_a_429_rotates_to_the_next_organisation(keyed):
 def test_a_413_does_not_rotate_because_no_key_can_take_it(keyed):
     """The distinction worth getting right. A 413 says `Limit 8000, Requested
     14931` and every key reports the same 8,000, so the prompt is too large for
-    all of them: rotating would burn four more calls to learn nothing. The
+    all of them: rotating would burn another call to learn nothing. The
     prompt has to get smaller, and meanwhile the local model has no per-minute
     budget at all."""
     carried, scripted = keyed
@@ -485,9 +485,23 @@ def test_a_413_does_not_rotate_because_no_key_can_take_it(keyed):
 
     answer = rag.complete_with_provider("prompt")
 
-    assert carried == ["fake-1"], "exactly one attempt, not five"
+    assert carried == ["fake-1"], "exactly one attempt, not one per key"
     assert answer.provider == "ollama"
     assert "413" in answer.fallback_reason
+
+
+def test_a_cut_off_draft_does_not_rotate_either(keyed):
+    """Like the 413: the prompt is what ran out of room, so the second key would
+    cut the same draft at the same place."""
+    carried, scripted = keyed
+    scripted.append(_Response(payload={"choices": [
+        {"message": {"content": "Half a dra"}, "finish_reason": "length"}]}))
+
+    answer = rag.complete_with_provider("prompt")
+
+    assert carried == ["fake-1"], "one attempt, not one per key"
+    assert answer.provider == "ollama"
+    assert "token limit" in answer.fallback_reason
 
 
 def test_every_organisation_spent_still_falls_back_locally(keyed):

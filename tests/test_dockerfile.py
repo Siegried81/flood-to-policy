@@ -33,3 +33,17 @@ def test_pip_is_pinned_to_an_exact_release():
 def test_pip_is_upgraded_before_the_requirements_are_installed():
     text = _text()
     assert PIN.search(text).start() < text.index("pip install -r requirements.txt")
+
+
+def test_the_image_never_copies_the_whole_k8s_folder():
+    """`k8s/` is where the filled-in Secret is written (`.gitignore` keeps it out of
+    Git, not out of a Docker build), so the image takes the one manifest by name."""
+    # Continuation lines joined and the instruction matched in any case, so a
+    # COPY split over lines or written in lowercase is still seen.
+    joined = _text().replace("\\\n", " ")
+    copies = [line.split() for line in joined.splitlines()
+              if line.lstrip().upper().startswith("COPY ")]
+    sources = [part.rstrip("/") for words in copies for part in words[1:-1]
+               if not part.startswith("--")]
+    assert "k8s" not in sources
+    assert "k8s/flood-to-policy.yaml" in sources

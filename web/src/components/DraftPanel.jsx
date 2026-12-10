@@ -27,6 +27,10 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
     setError(null);
     setApproved(null);
     setVerification(null);
+    // Cleared before the call: if it fails, the earlier draft must not stay on
+    // screen, approvable under the new question.
+    setResult(null);
+    setEdited("");
     try {
       const body = await requestDraft(question, returnPeriod);
       setResult(body);

@@ -25,6 +25,10 @@ __pycache__/
 .github/
 # The workflows stay: the test stage copies them for tests/test_workflows.py.
 !.github/workflows/
+# The filled-in Kubernetes Secret, kept out of the build context as .gitignore
+# keeps it out of Git.
+k8s/*secret*.yaml
+!k8s/secret.example.yaml
 
 # The Dockerfile's `web` stage installs and builds these itself, so the host's
 # copies (a local npm install, a build made for surge) must not leak in.

@@ -602,6 +602,16 @@ class EmptyCompletion(RuntimeError):
     """
 
 
+class TruncatedCompletion(EmptyCompletion):
+    """A provider stopped at its token or context limit before the draft ended.
+
+    An `EmptyCompletion`, so the fallback chain treats it the same way: a cut
+    draft may have lost its last cited claim and never passes as complete. Its
+    own class lets the API name the cause, because the fix is on the caller's
+    side (a narrower question, fewer rows), not on the provider's.
+    """
+
+
 @dataclass(frozen=True)
 class Completion:
     """One model answer, with the provenance a caller needs to report it.
@@ -692,7 +702,7 @@ def _groq_once(prompt: str, system: str, key_var: str) -> str:
     # A draft cut at the token limit still parses and can pass the number checks
     # with its last claim missing, so it is treated as no answer.
     if choice.get("finish_reason") == "length":
-        raise EmptyCompletion("groq stopped at the token limit (finish_reason: length)")
+        raise TruncatedCompletion("groq stopped at the token limit (finish_reason: length)")
     return _text_or_raise(content, "groq")
 
 
@@ -707,12 +717,17 @@ def _rotates(exc: Exception) -> bool:
     * **413** is "this single request is larger than any one minute's budget"
       - the body says `Limit 8000, Requested 14931`. Every key reports the same
       8,000, so no key can take it and the prompt has to get smaller. Rotating
-      would burn four more calls to learn nothing.
+      would burn another call to learn nothing.
     * **401/403** is a dead or revoked key. The next key may well be live, so
       rotate - but if they all fail this way the caller still sees the error.
     """
     import requests
 
+    # A draft cut at the token limit hit the model's output cap, which is the
+    # same on every key of the same model, so like the 413 below another key
+    # would most likely cut it too.
+    if isinstance(exc, TruncatedCompletion):
+        return False
     # An empty answer is this key's miss (`gpt-oss` answers `content: null` at
     # random), so the second key gets a try before the local model.
     if isinstance(exc, EmptyCompletion):
@@ -794,7 +809,7 @@ def _ollama(prompt: str, system: str) -> str:
     # Same rule as Groq and Claude: a draft cut at the token or context limit
     # may have lost its last cited claim, so it never passes as complete.
     if payload.get("done_reason") == "length":
-        raise EmptyCompletion("ollama stopped at the token limit (done_reason: length)")
+        raise TruncatedCompletion("ollama stopped at the token limit (done_reason: length)")
     return _text_or_raise(content, "ollama")
 
 
@@ -832,7 +847,7 @@ def _anthropic(prompt: str, system: str) -> str:
     if response.stop_reason == "refusal":
         raise EmptyCompletion("anthropic declined the request (stop_reason: refusal)")
     if response.stop_reason == "max_tokens":
-        raise EmptyCompletion("anthropic stopped at the token limit (stop_reason: max_tokens)")
+        raise TruncatedCompletion("anthropic stopped at the token limit (stop_reason: max_tokens)")
     text = "".join(block.text for block in response.content if block.type == "text")
     return _text_or_raise(text, "anthropic")
 
