@@ -21,8 +21,14 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
   // What /api/approve found in the text as written: findings that did not refuse
   // it but are recorded beside it, so the person sees what was just stored.
   const [verification, setVerification] = useState(null);
+  // Edits to an earlier draft, kept after a failed request so the person can
+  // copy them. Shown read-only: they belong to the earlier question.
+  const [unsent, setUnsent] = useState(null);
 
   const run = async () => {
+    // Only real edits that were not approved are kept (an approved text is
+    // stored already), and a second failure keeps the ones already held.
+    const kept = result && !approved && edited !== (result.draft ?? "") ? edited : unsent;
     setState("working");
     setError(null);
     setApproved(null);
@@ -35,8 +41,10 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
       const body = await requestDraft(question, returnPeriod);
       setResult(body);
       setEdited(body.draft ?? "");
+      setUnsent(null);
     } catch (e) {
       setError(e.message);
+      setUnsent(kept);
     } finally {
       setState("idle");
     }
@@ -85,6 +93,17 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
       </div>
 
       {error && <p className="bad">{error}</p>}
+
+      {!result && unsent && (
+        <>
+          <p className="caption warn-text">
+            Your edits to the earlier draft, not approved. They answer the earlier
+            question, so they cannot be approved here: copy what you need before
+            the next draft arrives, which replaces them.
+          </p>
+          <textarea value={unsent} readOnly rows={8} aria-label="Unsent edits, read-only" />
+        </>
+      )}
 
       {result?.refused && (
         <div className="refusal" role="note">

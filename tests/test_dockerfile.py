@@ -37,7 +37,7 @@ def test_pip_is_upgraded_before_the_requirements_are_installed():
 
 def test_the_image_never_copies_the_whole_k8s_folder():
     """`k8s/` is where the filled-in Secret is written (`.gitignore` keeps it out of
-    Git, not out of a Docker build), so the image takes the one manifest by name."""
+    Git, not out of a Docker build), so the image takes the files it needs by name."""
     # Continuation lines joined and the instruction matched in any case, so a
     # COPY split over lines or written in lowercase is still seen.
     joined = _text().replace("\\\n", " ")
@@ -47,3 +47,4 @@ def test_the_image_never_copies_the_whole_k8s_folder():
                if not part.startswith("--")]
     assert "k8s" not in sources
     assert "k8s/flood-to-policy.yaml" in sources
+    assert "k8s/README.md" in sources, "tests/test_k8s_security.py reads it"

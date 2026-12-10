@@ -68,3 +68,17 @@ def test_no_volume_is_mounted_under_root_home(name, pod):
             assert not (path == "/root" or path.startswith("/root/")), (
                 f"{name}: {mount['mountPath']} is unreachable for a non-root user"
             )
+
+
+def test_the_chown_upgrade_waits_checks_and_applies_the_new_manifest():
+    """The README's keep-the-models upgrade must not bring the old root pod back.
+    It waits for the old pod to be gone, fails the helper if a file is still not
+    owned by 10001, and applies the manifest only after that succeeds: scaling the
+    old Deployment back up would start Ollama as root again."""
+    readme = (K8S / "README.md").read_text(encoding="utf-8")
+    block = readme[readme.index("kubectl scale deploy/flood-ollama --replicas=0"):]
+    block = block[:block.index("```")]
+    assert "--replicas=1" not in block
+    assert block.index("while kubectl get pod -l app=flood-ollama") < block.index("ollama-chown")
+    assert "find /m ! -user 10001" in block
+    assert "&& kubectl apply -f flood-to-policy.yaml" in block

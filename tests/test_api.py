@@ -594,6 +594,21 @@ def test_a_new_draft_request_clears_the_previous_draft_first():
     assert "setResult(null)" in before_call and 'setEdited("")' in before_call
 
 
+def test_a_failed_draft_request_keeps_the_unsent_edits_read_only():
+    """Clearing the earlier draft must not throw away what the person typed. The
+    edits are taken before the call and, on failure, shown read-only: they answer
+    the earlier question, so they never reach the approve button."""
+    panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    run = panel[panel.index("const run = async"):panel.index("const send = async")]
+    assert run.index("const kept =") < run.index("setEdited(\"\")")
+    failure = run[run.index("catch (e)"):run.index("finally")]
+    assert "setUnsent(kept)" in failure
+    # An approved text is stored already: it must not come back as "not approved".
+    assert "!approved" in run[run.index("const kept ="):run.index("setState(")]
+    assert "value={unsent} readOnly" in panel
+    assert "approve(edited" in panel and "approve(unsent" not in panel
+
+
 def test_no_table_is_a_404_that_says_how_to_build_one(tmp_path, monkeypatch):
     """The 404 has to name something the reader can RUN. It used to name the
     function `exposure_by_return_period`, which is a library call and not how the
