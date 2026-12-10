@@ -245,9 +245,28 @@ spec:
       labels:
         app: flood-ollama
     spec:
+      # The ollama image runs as root and keeps its key and models in
+      # $HOME/.ollama, so the pod picks an unprivileged uid and moves HOME to a
+      # path that user can reach. fsGroup makes the models PVC writable by it,
+      # and OnRootMismatch re-owns it once, not on every pod start. A hostPath
+      # volume (kind's default StorageClass) gets no fsGroup: there, a PVC filled
+      # while ollama ran as root stays root-owned; see k8s/README.md to upgrade.
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: ollama
           image: ollama/ollama:0.40.17   # pinned, as in docker-compose.yml
+          env:
+            - name: HOME
+              value: /home/ollama
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 11434
           # llama3.2:3b needs about 3 GB; the limit stops it starving the app.
@@ -258,7 +277,7 @@ spec:
               memory: 8Gi
           volumeMounts:
             - name: models
-              mountPath: /root/.ollama
+              mountPath: /home/ollama/.ollama
           # Mirrors the Compose healthcheck: the image ships no curl, and
           # `ollama list` succeeds once the server answers.
           readinessProbe:

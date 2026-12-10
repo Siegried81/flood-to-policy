@@ -753,6 +753,17 @@ def draft(req: DraftRequest) -> dict:
     prompt = rag.draft_prompt(req.question, f"{note}\nTABLE:\n{table}", fenced)
     try:
         text = rag.complete(prompt)
+    except rag.TruncatedCompletion as exc:
+        # Before EmptyCompletion, its parent: the cause is the length of what was
+        # asked, so the client is told what to change rather than to retry.
+        log.warning("truncated completion", exc_info=exc)
+        raise HTTPException(
+            status_code=502,
+            detail="The model stopped at its token limit before the draft was finished. "
+                   "A cut draft is not kept: ask a narrower question or send fewer rows. "
+                   "The local fallback model, used when the main provider fails or "
+                   "cuts the draft, has a lower limit.",
+        ) from exc
     except rag.EmptyCompletion as exc:
         # The provider answered with no text. Nothing was drafted, so there is
         # nothing to verify; the status is the provider's, not this service's.

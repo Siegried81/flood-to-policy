@@ -469,8 +469,32 @@ _CANT_ANSWER = r"I\s+CAN['’]?T\s+ANSWER\s+THAT\s+WITH\s+THE\s+INFO(?:RMATION)?
 # show an uncited claim as an honest gap.
 _QUESTION_WORDS = (r"how|what|which|when|where|who|whom|whose|why|whether|is|are|was|"
                    r"were|does|do|did|can|could|has|have|had|will|would|should")
+# A label is a noun phrase, so from its second word on it may not hold a word that
+# only a statement has: an auxiliary or modal, a negation, a subject or object
+# pronoun, or a verb form that is not also a common noun or adjective. "Article 7
+# applies:" and "Belgium has no plan:" are claims; "Housing needs:", "Member
+# States:" and "Funding required:" are labels, which is why `needs`, `states` and
+# past participles are not listed. A claim built only on such an ambiguous word
+# ("Erftstadt exceeded RP100:") still reads as a label: a known limit of a check
+# that has no grammar.
+# It is a deny-list of English words, since drafts are written in English, so a
+# claim on a verb it does not list still passes ("Water levels dropped:"). Words
+# that are also nouns or sit inside place names are left out ("Lower reaches",
+# "Human remains", "Frankfurt am Main", "Rio do Sul", "Plan no 7"), and the list
+# matches lower case only, so a name such as "May 2021" or "Will County" is not
+# read as a modal.
+_NOT_IN_A_LABEL = (
+    r"is|are|was|were|be|been|being|has|have|had|does|did|can|could|will|would|"
+    r"shall|should|may|might|must|not|never|none|nothing|nobody|neither|nor|"
+    r"it|they|them|he|she|we|"
+    r"applies|requires|covers|shows|says|lacks|contains|exceeds|obliges|binds|"
+    r"exempts|allows|forbids|prohibits|adopts|publishes|fails|includes|seems|"
+    r"appears|holds|gets|makes|gives|takes|keeps|said|meant|showed|forbade|went|came|"
+    r"rose|fell|grew|lost|ran|broke|began|rises"
+)
+_LABEL_WORD = rf"(?!(?-i:{_NOT_IN_A_LABEL})\b|[^\s.:;,]*n['’]t\b)[^\s.:;,]+"
 _DONT_KNOW_RE = re.compile(
-    rf"(?:(?:(?:{_QUESTION_WORDS})\b[^.:;,]{{0,120}}|(?:[^\s.:;,]+\s+){{0,3}}[^\s.:;,]+)"
+    rf"(?:(?:(?:{_QUESTION_WORDS})\b[^.:;,]{{0,120}}|[^\s.:;,]+(?:\s+{_LABEL_WORD}){{0,3}})"
     rf"\s*:\s*)?[\W_]*"
     rf"(?:I\s+DON['’]?T\s+KNOW(?:\s*[:,;-]\s*{_CANT_ANSWER})?|{_CANT_ANSWER})"
     r"(?:\s+(?:about|regarding|on|for|whether|how)\b[^,;:.]*)?[\W_]*",
@@ -602,6 +626,16 @@ class EmptyCompletion(RuntimeError):
     """
 
 
+class TruncatedCompletion(EmptyCompletion):
+    """A provider stopped at its token or context limit before the draft ended.
+
+    An `EmptyCompletion`, so the fallback chain treats it the same way: a cut
+    draft may have lost its last cited claim and never passes as complete. Its
+    own class lets the API name the cause, because the fix is on the caller's
+    side (a narrower question, fewer rows), not on the provider's.
+    """
+
+
 @dataclass(frozen=True)
 class Completion:
     """One model answer, with the provenance a caller needs to report it.
@@ -692,7 +726,7 @@ def _groq_once(prompt: str, system: str, key_var: str) -> str:
     # A draft cut at the token limit still parses and can pass the number checks
     # with its last claim missing, so it is treated as no answer.
     if choice.get("finish_reason") == "length":
-        raise EmptyCompletion("groq stopped at the token limit (finish_reason: length)")
+        raise TruncatedCompletion("groq stopped at the token limit (finish_reason: length)")
     return _text_or_raise(content, "groq")
 
 
@@ -707,12 +741,17 @@ def _rotates(exc: Exception) -> bool:
     * **413** is "this single request is larger than any one minute's budget"
       - the body says `Limit 8000, Requested 14931`. Every key reports the same
       8,000, so no key can take it and the prompt has to get smaller. Rotating
-      would burn four more calls to learn nothing.
+      would burn another call to learn nothing.
     * **401/403** is a dead or revoked key. The next key may well be live, so
       rotate - but if they all fail this way the caller still sees the error.
     """
     import requests
 
+    # A draft cut at the token limit hit the model's output cap, which is the
+    # same on every key of the same model, so like the 413 below another key
+    # would most likely cut it too.
+    if isinstance(exc, TruncatedCompletion):
+        return False
     # An empty answer is this key's miss (`gpt-oss` answers `content: null` at
     # random), so the second key gets a try before the local model.
     if isinstance(exc, EmptyCompletion):
@@ -791,6 +830,10 @@ def _ollama(prompt: str, system: str) -> str:
         content = payload["message"]["content"]
     except KeyError as exc:
         raise EmptyCompletion("ollama sent a response with no message in it") from exc
+    # Same rule as Groq and Claude: a draft cut at the token or context limit
+    # may have lost its last cited claim, so it never passes as complete.
+    if payload.get("done_reason") == "length":
+        raise TruncatedCompletion("ollama stopped at the token limit (done_reason: length)")
     return _text_or_raise(content, "ollama")
 
 
@@ -828,7 +871,7 @@ def _anthropic(prompt: str, system: str) -> str:
     if response.stop_reason == "refusal":
         raise EmptyCompletion("anthropic declined the request (stop_reason: refusal)")
     if response.stop_reason == "max_tokens":
-        raise EmptyCompletion("anthropic stopped at the token limit (stop_reason: max_tokens)")
+        raise TruncatedCompletion("anthropic stopped at the token limit (stop_reason: max_tokens)")
     text = "".join(block.text for block in response.content if block.type == "text")
     return _text_or_raise(text, "anthropic")
 

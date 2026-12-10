@@ -457,6 +457,18 @@ def test_an_empty_completion_is_a_502_not_a_500(client, monkeypatch):
     assert "empty completion" in response.json()["detail"]
 
 
+def test_a_draft_cut_at_the_token_limit_says_so(client, monkeypatch):
+    """A truncated draft is refused like an empty one, but the client is told the
+    cause: "empty completion" would send the reader to the provider instead of to
+    a shorter question or fewer rows."""
+    _stub_model(monkeypatch, reply=api.rag.TruncatedCompletion(
+        "ollama stopped at the token limit (done_reason: length)"))
+    response = client.post("/api/draft", json={"question": "flood risk plans?"})
+    assert response.status_code == 502
+    assert "token limit" in response.json()["detail"]
+    assert "empty completion" not in response.json()["detail"]
+
+
 def test_an_unreachable_provider_is_a_502(client, monkeypatch):
     _stub_model(monkeypatch, reply=RuntimeError("connection refused"))
     response = client.post("/api/draft", json={"question": "flood risk plans?"})
@@ -570,6 +582,49 @@ def test_the_react_approve_call_sends_the_sources_back():
     assert "passages" in body and "table_text" in body
     panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
     assert "approve(edited, token, result)" in panel
+
+
+def test_a_new_draft_request_clears_the_previous_draft_first():
+    """If the new request fails (a token-limit cut, a provider down), the earlier
+    draft must not stay on screen, approvable under the new question. Pinned on
+    the source: `run` clears both before it awaits the API."""
+    panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    run = panel[panel.index("const run = async"):]
+    before_call = run[:run.index("await requestDraft(")]
+    assert "setResult(null)" in before_call and 'setEdited("")' in before_call
+
+
+def test_a_failed_draft_request_keeps_the_unsent_edits_read_only():
+    """Clearing the earlier draft must not throw away what the person typed. The
+    edits are taken before the call and, on failure, shown read-only: they answer
+    the earlier question, so they never reach the approve button."""
+    panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    run = panel[panel.index("const run = async"):panel.index("const send = async")]
+    assert run.index("const kept =") < run.index("setEdited(\"\")")
+    failure = run[run.index("catch (e)"):run.index("finally")]
+    assert "setUnsent(kept)" in failure
+    # An approved text is stored already: it must not come back as "not approved".
+    assert "!approved" in run[run.index("const kept ="):run.index("setState(")]
+    assert "value={unsent} readOnly" in panel
+    assert "approve(edited" in panel and "approve(unsent" not in panel
+
+
+def test_the_draft_panel_runs_one_request_at_a_time():
+    """A draft or approval started while another is pending could land on a
+    different draft: a late approval marking the new draft approved, or a second
+    failed draft overwriting the edits the first one kept. Both handlers return
+    early while a request is in flight, and the controls say so."""
+    panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    for handler in ("const run = async", "const send = async"):
+        body = panel[panel.index(handler):]
+        assert body.index("if (busy.current) return;") < body.index("await ")
+        # Taken right before the try, so nothing can throw between and leave it set.
+        assert "busy.current = true;\n    try {" in body[:body.index("await ")]
+        assert "busy.current = false" in body[body.index("finally"):body.index("};")]
+    assert 'disabled={!question || state !== "idle"}' in panel
+    assert 'readOnly={state === "approving"}' in panel
+    assert 'state !== "idle" || (approveTokenRequired' in panel
+    assert '"Approving…"' in panel, "a pending approval says so"
 
 
 def test_no_table_is_a_404_that_says_how_to_build_one(tmp_path, monkeypatch):

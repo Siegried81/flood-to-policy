@@ -36,5 +36,31 @@ kubectl port-forward svc/flood-app 8501:8501                          # http://l
 kind delete cluster --name flood                                      # tear down
 ```
 
+`flood-ollama` runs as uid 10001. On a cluster where it already pulled models as root,
+kind's hostPath volume keeps them root-owned (fsGroup does not apply to hostPath). Either
+start the models over:
+
+```bash
+kubectl delete deploy/flood-ollama pvc/flood-ollama-models
+kubectl apply -f flood-to-policy.yaml
+kubectl rollout status deploy/flood-ollama
+kubectl exec deploy/flood-ollama -- ollama pull llama3.2:3b
+```
+
+or keep them and hand them to uid 10001 once, from a root pod that mounts the volume
+(the ollama pod itself cannot: it has no capability to chown). The old pod must be gone
+first, or a pull still running could write root-owned files after the chown. The helper
+fails if any file is still not owned by 10001, and only then is the new manifest applied:
+scaling the old Deployment back up would start Ollama as root again.
+
+```bash
+kubectl scale deploy/flood-ollama --replicas=0
+while kubectl get pod -l app=flood-ollama -o name | grep -q .; do sleep 2; done
+kubectl run ollama-chown --rm -i --restart=Never --image=busybox --overrides='{"spec":{"containers":[{"name":"ollama-chown","image":"busybox","command":["sh","-c","chown -R 10001:10001 /m && test $(find /m ! -user 10001 | wc -l) -eq 0"],"volumeMounts":[{"name":"m","mountPath":"/m"}]}],"volumes":[{"name":"m","persistentVolumeClaim":{"claimName":"flood-ollama-models"}}]}}' \
+  && kubectl apply -f flood-to-policy.yaml \
+  && kubectl rollout status deploy/flood-ollama \
+  && kubectl exec deploy/flood-ollama -- ollama list
+```
+
 Check the manifests without a cluster: `kubectl apply --dry-run=client -f flood-to-policy.yaml`.
 For a real URL add an Ingress routing `/` to `flood-app` and `/api` to `flood-api`.

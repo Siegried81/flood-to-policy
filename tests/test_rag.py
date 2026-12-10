@@ -387,6 +387,19 @@ def test_a_missing_ollama_model_stays_loud(monkeypatch, transcript):
         rag.complete_with_provider("prompt")
 
 
+def test_a_cut_off_ollama_draft_is_not_accepted(monkeypatch, transcript):
+    """Ollama marks a draft stopped by its token or context limit with
+    `done_reason: "length"`. Its last cited claim may be missing, so it is
+    refused like a truncated Groq or Claude answer."""
+    urls, replies = transcript
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    replies["11434"] = _Response(payload={"message": {"content": "Half a dra"},
+                                          "done_reason": "length"})
+
+    with pytest.raises(rag.TruncatedCompletion, match="token limit"):
+        rag.complete_with_provider("prompt")
+
+
 def test_both_providers_down_names_both_failures(monkeypatch, transcript):
     """The Groq failure is kept as the chained context, so a traceback does not
     report only "localhost refused" when the real story is "no network at all"."""
@@ -461,7 +474,7 @@ def test_a_429_rotates_to_the_next_organisation(keyed):
 def test_a_413_does_not_rotate_because_no_key_can_take_it(keyed):
     """The distinction worth getting right. A 413 says `Limit 8000, Requested
     14931` and every key reports the same 8,000, so the prompt is too large for
-    all of them: rotating would burn four more calls to learn nothing. The
+    all of them: rotating would burn another call to learn nothing. The
     prompt has to get smaller, and meanwhile the local model has no per-minute
     budget at all."""
     carried, scripted = keyed
@@ -472,9 +485,23 @@ def test_a_413_does_not_rotate_because_no_key_can_take_it(keyed):
 
     answer = rag.complete_with_provider("prompt")
 
-    assert carried == ["fake-1"], "exactly one attempt, not five"
+    assert carried == ["fake-1"], "exactly one attempt, not one per key"
     assert answer.provider == "ollama"
     assert "413" in answer.fallback_reason
+
+
+def test_a_cut_off_draft_does_not_rotate_either(keyed):
+    """Like the 413: the prompt is what ran out of room, so the second key would
+    cut the same draft at the same place."""
+    carried, scripted = keyed
+    scripted.append(_Response(payload={"choices": [
+        {"message": {"content": "Half a dra"}, "finish_reason": "length"}]}))
+
+    answer = rag.complete_with_provider("prompt")
+
+    assert carried == ["fake-1"], "one attempt, not one per key"
+    assert answer.provider == "ollama"
+    assert "token limit" in answer.fallback_reason
 
 
 def test_every_organisation_spent_still_falls_back_locally(keyed):
@@ -898,6 +925,52 @@ def test_a_claim_written_before_the_colon_still_needs_its_marker(sentence):
 def test_a_short_label_can_still_introduce_the_statement():
     assert rag.unknown_claims("Gileppe dam works: I don't know.") == [
         "Gileppe dam works: I don't know."]
+
+
+# Labels and claims around the names a brief keeps in their own language (French,
+# Dutch, German and Spanish place and institution names in an English draft).
+@pytest.mark.parametrize("label", [
+    "Required funding", "Flooded hospitals", "Article 7 penalties", "Cost of the works",
+    "Housing needs", "Member States", "Financial means", "Funding required", "Upper bound",
+    "Annual reports", "Forest cover", "Damage reported", "EU mandates", "Plans adopted",
+    "Service public de Wallonie", "Plan PGRI Meuse",
+    "Waterschap Limburg dijkversterking", "Rijkswaterstaat Maas budget",
+    "Bezirksregierung Köln funding", "Ahr valley warnings",
+    "Confederación Hidrográfica del Ebro", "El Hierro exposure",
+    # Nouns and place-name words that are also on the verb list, or were:
+    "Frankfurt am Main", "Weil am Rhein", "Rio do Sul", "Plan no 7", "Lower reaches",
+    "Human remains", "Flooding May 2021", "Will County",
+])
+def test_a_noun_phrase_label_is_an_honest_gap(label):
+    sentence = f"{label}: I don't know."
+    assert rag.unknown_claims(sentence) == [sentence]
+    assert rag.uncited_sentences(sentence) == []
+
+
+@pytest.mark.parametrize("label", [
+    "Article 7 applies", "Belgium has no plan", "The map covers Liège", "Belgium adopted it",
+    "Article 7 isn't binding", "Germany must comply",
+    "Wallonie has no plan", "Liège requires dikes", "SPW lacks maps",
+    "Limburg is exempt", "Rijkswaterstaat reported nothing", "Valkenburg was evacuated",
+    "Köln never reported", "Ahrweiler should evacuate",
+    "El Hierro is uncovered", "Canarias lacks maps", "El Hierro means nothing",
+    "Water levels rose", "The Meuse rose", "Rain fell", "Damage grew", "Liège lost power",
+])
+def test_a_short_claim_before_the_colon_still_needs_its_marker(label):
+    """Four words were enough to pass a claim off as a label."""
+    sentence = f"{label}: I don't know."
+    assert rag.unknown_claims(sentence) == []
+    assert rag.uncited_sentences(sentence) == [sentence]
+
+
+@pytest.mark.parametrize("claim", [
+    "Erftstadt exceeded RP100",  # a participle: "Damage reported" is a label
+    "Water levels dropped",      # a verb the deny-list does not hold
+])
+def test_the_known_limits_still_read_as_a_label(claim):
+    """Pinned so they are not mistaken for coverage: with no grammar, a claim on a
+    participle or on an unlisted verb cannot be told from a label."""
+    assert rag.unknown_claims(f"{claim}: I don't know.") != []
 
 
 def test_a_hedge_in_other_words_is_still_an_uncited_claim():

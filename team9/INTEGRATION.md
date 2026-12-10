@@ -13,5 +13,6 @@ exports are kept: `priority_ranking.csv`, `shelter_candidates.csv`, `evidence/re
 (`shelter_candidates.geojson` is a gitignored output of `shelters.py`).
 
 **Tests.** `team9/tests/` is part of the root suite (`testpaths` in `pytest.ini`). Browser
-tests skip without a built `flood_map.html` and playwright; tests that need Google Cloud
-skip without credentials; the allocation check needs scipy (`requirements-test.txt`).
+tests skip without a built `flood_map.html` and playwright; the allocation check needs
+scipy (`requirements-test.txt`). The hexagon summary runs on a synthetic grid, so it
+needs no cloud data.
