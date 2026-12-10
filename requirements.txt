@@ -2,10 +2,10 @@
 # requirements-test.txt and requirements-dev.txt. Lower bounds, not lock files.
 
 # Geospatial
-geopandas>=1.2.0
+geopandas>=1.2.1
 rasterio>=1.5.2
-rasterstats>=0.21.0
-affine>=3.0          # imported directly by src/validate.py
+rasterstats>=0.22.0
+affine>=3.0.1          # imported directly by src/validate.py
 shapely>=2.2.0
 # pyogrio and pyproj are capped on purpose (newest builds a Windows Smart App Control
 # policy still lets load; see .github/dependabot.yml, which ignores both). Do not raise.
@@ -15,32 +15,32 @@ pyogrio>=0.9,<0.13
 pyproj>=3.7,<3.8
 
 # Analysis
-pandas>=3.1.1
+pandas>=3.1.2
 numpy>=2.5.5
-xarray>=2026.9.0      # src/efas.py, src/hera.py: lazy NetCDF slices
+xarray>=2026.12.0      # src/efas.py, src/hera.py: lazy NetCDF slices
 netCDF4>=1.7.5.1.post1
 
 # App + maps
-streamlit>=1.67.0
+streamlit>=1.68.0
 Pillow>=13.0.0        # src/story_maps.py composites the basemap PNGs
 
 # LLM layer
 tiktoken>=0.14.0
 requests>=2.34.2
-anthropic>=2.12.0      # asked first when ANTHROPIC_API_KEY is set
-pyyaml>=6.0.3
+anthropic>=2.17.0      # asked first when ANTHROPIC_API_KEY is set
+pyyaml>=6.0.4
 python-dotenv>=1.2.4
 
 # API for the React UI
-fastapi>=0.165.0
-pydantic>=2.14       # imported directly by api/main.py, not only through fastapi
-uvicorn>=0.54.0
-pypdf>=7.1.1          # the policy corpus includes PDFs
+fastapi>=0.165.1
+pydantic>=2.14.4       # imported directly by api/main.py, not only through fastapi
+uvicorn>=0.55.0
+pypdf>=7.2.0          # the policy corpus includes PDFs
 pyarrow>=26.0.1       # parquet keeps dtypes; CSV loses a NUTS code's leading zero
 
 # Workflow + optional tracing
-langgraph>=1.2.24
-langchain-core>=1.8.4
+langgraph>=1.2.25
+langchain-core>=1.9.0
 
 # Agent access: intent-based MCP tools (api/mcp_server.py)
 mcp>=2.3.0
