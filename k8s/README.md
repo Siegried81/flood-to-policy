@@ -64,3 +64,7 @@ kubectl run ollama-chown --rm -i --restart=Never --image=busybox --overrides='{"
 
 Check the manifests without a cluster: `kubectl apply --dry-run=client -f flood-to-policy.yaml`.
 For a real URL add an Ingress routing `/` to `flood-app` and `/api` to `flood-api`.
+`flood-app` runs with `HOSTED=1`: the Streamlit page shows the maps and tables, and its
+draft, translate, approve and log buttons are off, because it has no approve token and
+every pod in the cluster can reach it. Draft through `flood-api` with `FLOOD_APPROVE_TOKEN`,
+or locally with `docker compose up`.

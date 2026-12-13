@@ -14,7 +14,7 @@ That is also the single clearest thing to say to the jury about responsible AI:
 the pipeline cannot take an action nobody designed.
 
 Trigger -> Process -> Action, as the course frames it:
-  trigger = a frozen exposure table and a question
+  trigger = one return period of the frozen exposure table, ranked, and a question
   process = retrieve, draft, verify
   action  = write the brief section, but only past a human approval gate
 
@@ -92,7 +92,11 @@ class BriefState(TypedDict, total=False):
     unexplainable workflow - and explainability is the deliverable."""
 
     question: str
-    exposure_toon: str  # the frozen table, encoded by src.toon_io
+    # Rows of ONE return period, ranked by what matters (exposed share): plain
+    # dicts, because the checkpointer stores the state and a DataFrame is not
+    # serialisable. `_draft` cuts them to the prompt budget.
+    exposure: list[dict]
+    exposure_toon: str  # the rows the model was actually sent, in TOON; `_verify` reads it
     passages: list[dict]
     # True when retrieval found nothing and no model was ever called. Read this
     # before `draft`: on a refusal `draft` holds the refusal statement, which is
@@ -185,14 +189,33 @@ def _draft(state: BriefState) -> BriefState:
     injection route for an open-web corpus, and `fence` is what neutralises it.
     `fence` numbers the blocks S1..Sn in the same order, so the citation markers
     the model writes still line up with `len(passages)` in `_verify`.
-    """
-    from src.rag import complete_with_provider, draft_prompt, fence
 
-    prompt = draft_prompt(state["question"],
-                          f"EXPOSURE TABLE:\n{state['exposure_toon']}",
-                          fence(state["passages"]))
+    The table is cut to `rag.PROMPT_CHAR_BUDGET` here, as both UIs cut it. The
+    whole frozen table is about 1.6 million characters: Groq answers 413 and
+    Ollama, the fallback, silently drops the start of the prompt, which is
+    where the citation rules sit. An empty table is refused, since a brief with
+    no figures would draft from the passages alone, and so is a table mixing
+    return periods: the flood extents are nested, so its rows are no figure a
+    brief can quote.
+    """
+    import pandas as pd
+
+    from src.rag import complete_with_provider, draft_prompt, fence, fit_prompt_table
+    from src.toon_io import to_toon
+
+    table = pd.DataFrame(state.get("exposure") or [])
+    if table.empty:
+        raise ValueError("no exposure rows; pass the rows of one return period as `exposure`")
+    if "return_period" in table.columns and table["return_period"].nunique() > 1:
+        raise ValueError("the exposure rows mix return periods; pass one period "
+                         "(the extents are nested, so they cannot be read together)")
+    head = f"QUESTION: {state['question']}\n\nEXPOSURE TABLE:\n"
+    fenced = fence(state["passages"])
+    toon = to_toon(fit_prompt_table(table, head, fenced), "exposure")
+    prompt = draft_prompt(state["question"], f"EXPOSURE TABLE:\n{toon}", fenced)
     answer = complete_with_provider(prompt)
     return {
+        "exposure_toon": toon,
         "draft": answer.text,
         "provider": answer.provider,
         "fallback_reason": answer.fallback_reason or "",
@@ -412,7 +435,7 @@ def build_graph(checkpointer=None):
     return graph.compile(checkpointer=checkpointer)
 
 
-def run(question: str, exposure_toon: str, thread_id: str = "brief-1") -> dict:
+def run(question: str, exposure: list[dict], thread_id: str = "brief-1") -> dict:
     """Run until the approval gate, then return what the human must decide on.
 
     A refused question stops at the same gate with `refused: True` and a draft
@@ -425,4 +448,4 @@ def run(question: str, exposure_toon: str, thread_id: str = "brief-1") -> dict:
     """
     app = build_graph()
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
-    return app.invoke({"question": question, "exposure_toon": exposure_toon}, config)
+    return app.invoke({"question": question, "exposure": exposure}, config)

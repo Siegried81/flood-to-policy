@@ -26,6 +26,12 @@ from pathlib import Path
 _RELATIVE_DOC_LINK = re.compile(r"\[([^\]]+)\]\((?!https?:)[^)]*\.md[^)]*\)")
 
 
+#: Where the app reads and writes the log. A module constant so the app tests can
+#: point it at an empty folder: the real file is gitignored, exists only on the
+#: dev machine, and a test that read it passed in CI and failed locally.
+LOG_PATH = Path(__file__).resolve().parents[1] / "docs" / "ai_usage_log.md"
+
+
 #: The columns the Streamlit log form writes, in order.
 LOG_COLUMNS = ["Time", "Tool / model", "Task", "What a human checked", "Outcome"]
 

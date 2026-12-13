@@ -69,9 +69,14 @@ spec:
             - containerPort: 8501
           # env beats envFrom, so an OLLAMA_URL=localhost from a .env-built Secret
           # is overridden by flood-ollama here.
+          # HOSTED=1: every pod has a private address here, and the Streamlit page
+          # has no approve token, so drafting, translation and writes stay off.
+          # Draft through flood-api (token) or with Compose on your own machine.
           env:
             - name: OLLAMA_URL
               value: "http://flood-ollama:11434"
+            - name: HOSTED
+              value: "1"
           envFrom:
             - secretRef:
                 name: flood-secrets

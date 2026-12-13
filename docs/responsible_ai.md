@@ -37,7 +37,8 @@ to it in `data/processed/approved.md`. Traces leave the machine for LangChain's 
 which is acceptable only because the corpus and tables are public.
 
 The trace records what the machine did; the usage log (`docs/ai_usage_log.md`, written
-by the Streamlit "AI log" tab and kept out of git, see `src/usage_log.py`) records what a
+by the Streamlit "AI log" tab on a local run, refused with `HOSTED=1`, and kept out of git, see
+`src/usage_log.py`) records what a
 human checked and rejected, which no tool produces. Keep a rejection in it:
 a log without one reads as a log nobody kept.
 

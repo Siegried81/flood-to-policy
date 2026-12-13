@@ -21,8 +21,8 @@ worst be rejected; it cannot compute a figure.
   number the table does not hold - and a sum over regions is exactly where the
   denominator question (EU-27 or the 1,345 polygons?) gets lost.
 - **`exposed_share` is the one derived column**, computed exactly as
-  `/api/exposure` computes it (`exposed_pop / total_pop`), because it is the
-  figure that should be ranked.
+  `/api/exposure` computes it (`exposed_pop / total_pop`, NaN where `total_pop`
+  is 0), because it is the figure that should be ranked.
 
 **Every answer carries the definitions of the columns it touched** - selected,
 filtered or sorted on - with their unit and where the definition is argued. And
@@ -113,7 +113,8 @@ COLUMNS: dict[str, dict[str, str]] = {
     },
     "exposed_share": {
         "unit": "fraction 0-1",
-        "definition": "exposed_pop / total_pop, computed per query exactly as "
+        "definition": "exposed_pop / total_pop (empty where total_pop is 0), "
+                      "computed per query exactly as "
                       "/api/exposure computes it. The figure to rank by: an "
                       "absolute count ranks regions by population.",
         "source": "api/main.py#exposure",
@@ -245,10 +246,16 @@ def region_key(df: pd.DataFrame) -> str:
     raise SpecError("the table has no region identifier column (nuts_id, lau_id or id)")
 
 
-def _with_share(df: pd.DataFrame) -> pd.DataFrame:
-    """Add `exposed_share` the way `/api/exposure` does, when both inputs exist."""
+def with_share(df: pd.DataFrame) -> pd.DataFrame:
+    """Add `exposed_share`, when both inputs exist: the one definition every
+    route, tool and tab ranks by.
+
+    A region with no population has no share, so it gets NaN, as
+    `policy_tool.europe_shares` gives None. Plain division gave inf, which a
+    descending sort put first: an empty region topped every ranking.
+    """
     if {"exposed_pop", "total_pop"} <= set(df.columns) and "exposed_share" not in df.columns:
-        return df.assign(exposed_share=df["exposed_pop"] / df["total_pop"])
+        return df.assign(exposed_share=df["exposed_pop"] / df["total_pop"].where(df["total_pop"] > 0))
     return df
 
 
@@ -258,7 +265,7 @@ def queryable(df: pd.DataFrame) -> dict[str, str]:
     Kinds are read off the dtypes rather than declared, so a column that arrives
     as text is never compared as a number.
     """
-    df = _with_share(df)
+    df = with_share(df)
     kinds = {}
     for name in COLUMNS:
         if name in df.columns:
@@ -530,7 +537,7 @@ def execute(df: pd.DataFrame, spec: dict, *, default_return_period: int | None =
             defaulted = True
         df = df[df["return_period"] == period]
     clean["return_period"] = period
-    df = _with_share(df)
+    df = with_share(df)
 
     keep = pd.Series(True, index=df.index)
     nulls = pd.Series(False, index=df.index)

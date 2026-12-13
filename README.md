@@ -106,7 +106,7 @@ Copy `.env.example` to `.env` (never committed).
 |---|---|
 | `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OLLAMA_URL` | language model for Draft, Translation and Ask; none set means those features are unavailable |
 | `FLOOD_APPROVE_TOKEN` | secret `POST /api/approve` requires as `X-Approve-Token`; unset, only local callers may approve (under Kubernetes it is required) |
-| `HOSTED=1` | public-demo mode: every model or write route answers 403, and the Streamlit tabs that need a model are disabled |
+| `HOSTED=1` | public-demo mode: every model or write route answers 403, and the Streamlit tabs that need a model or write a file (the AI log included) are disabled |
 
 Ports: Streamlit 8501, API and built React UI 8001, Vite dev server 5190.
 
