@@ -243,6 +243,8 @@ def test_people_are_printed_whole_as_in_the_brief():
     assert P.fmt_people(638.3) == "638"
     assert P.fmt_people(4.1) == "4"
     assert P.fmt_share(0.003) == "<1 %"
+    assert P.fmt_share(0.005) == "<1 %"  # printed "0 %": 0.5 rounds to even
+    assert P.fmt_share(0.006) == "1 %"
     assert P.fmt_share(0.0) == "0 %"
     assert P.fmt_millions(25_737_004) == "25.7 million"
     assert P.share_words(0.505) == "about half"

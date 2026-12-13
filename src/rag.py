@@ -31,11 +31,13 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
 from src.data_io import DATA
+from src.toon_io import fit_rows, flatten
 
 # A BM25 score alone is a bad gate: it is not comparable across queries, and it
 # grows with corpus size and with the rarity of whatever term happened to match.
@@ -580,6 +582,21 @@ def verify(answer: str, passages: list[dict] | None, table_text: str = "") -> di
     }
 
 
+def append_approved(path: Path, text: str, check: dict) -> str:
+    """Append one approved section to `path` under its stamp; return the stamp.
+
+    One writer for `/api/approve` and the Streamlit button. The stamp is an
+    HTML comment that the translation tab strips with `<!--.*?-->`, so two
+    copies of this format that drifted apart would send a stamp, with its
+    figures, to the translating model.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(f"\n\n<!-- approved {stamp}; {verdict_line(check)} -->\n{text}\n")
+    return stamp
+
+
 def verdict_line(check: dict) -> str:
     """`verify`'s result as one line for the approved file, safe inside an HTML comment."""
     parts = [
@@ -1058,6 +1075,20 @@ def draft_prompt(question: str, table_block: str, fenced: str) -> str:
     in `SYSTEM_PROMPT`, sent with every completion, not repeated here.
     """
     return f"QUESTION: {question}\n\n{table_block}\n\n{fenced}"
+
+
+def fit_prompt_table(df, head: str, fenced: str):
+    """`df` flattened and cut to the rows that fit what is left of the budget.
+
+    `head` is everything `draft_prompt` puts before the table rows (the QUESTION
+    line and the table's own header), `fenced` the passages; the 2 is the blank
+    line between table and sources. One computation for the API, the Streamlit
+    tab and the workflow graph: past the budget Groq answers 413 and the draft
+    falls to the local model, which cuts the prompt without saying so. Rows are
+    kept in the order given, so pass them ranked.
+    """
+    budget = PROMPT_CHAR_BUDGET - len(SYSTEM_PROMPT) - len(head) - len(fenced) - 2
+    return fit_rows(flatten(df), "exposure", max(budget, 0))
 
 
 def fence(passages: list[dict]) -> str:

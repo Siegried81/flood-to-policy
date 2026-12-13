@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import sys
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -38,7 +38,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import nlquery, rag, svgmap, translate, usage_log  # noqa: E402
-from src.toon_io import fit_rows, flatten, to_toon, token_report  # noqa: E402
+from src.toon_io import to_toon, token_report  # noqa: E402
 from src.demographics import with_current_names  # noqa: E402
 from src.vulnerability import sensitivity  # noqa: E402
 from src.policy_tool import EU27  # noqa: E402
@@ -50,7 +50,7 @@ from src.policy_tool import EU27  # noqa: E402
 # It costs this app an import of fastapi, which is pure Python and already a hard
 # requirement of the kit - unlike tiktoken, see the note in src/toon_io.py.
 from api.main import climate_periods, vulnerability_indicators  # noqa: E402
-from api.main import MODEL_SPREAD_PP, HOSTED_REFUSAL, hosted, sign_column, with_size_uncertain  # noqa: E402
+from api.main import APPROVED, MODEL_SPREAD_PP, HOSTED_REFUSAL, hosted, sign_column, with_size_uncertain  # noqa: E402
 
 st.set_page_config(page_title="Flood exposure, Europe", layout="wide")
 
@@ -480,9 +480,7 @@ with map_tab:
     # weights, and leaking a derived `exposed_share` column into it would make the
     # indicator list depend on which tab the reader opened first.
     shares = (
-        view.assign(exposed_share=view["exposed_pop"] / view["total_pop"])
-        if has_exposure and "total_pop" in view.columns
-        else view
+        nlquery.with_share(view) if has_exposure else view
     )
 
     # --- the map, full width: a choropleth of Europe needs the room ------------
@@ -1143,8 +1141,8 @@ with draft_tab:
                     st.markdown(f"**[S{i}]** `{p['source']}` · score {p['score']}")
                     st.caption(p["text"][:600])
 
-            # flatten() first, because it is the only thing that drops `geometry`
-            #, and the frozen table is saved from a GeoDataFrame, so the column is
+            # `rag.fit_prompt_table` flattens first, because that is what drops
+            # `geometry`, and the frozen table is saved from a GeoDataFrame, so the column is
             # there. A polygon is thousands of tokens of coordinates the model can
             # do nothing with, times every row, and it would dominate the prompt.
             #
@@ -1156,8 +1154,7 @@ with draft_tab:
             # Ranked by share, because the rows have to be chosen by something and
             # "the first 200 alphabetically" is not a criterion a brief can quote.
             ranked = (
-                view.assign(exposed_share=view["exposed_pop"] / view["total_pop"])
-                .sort_values("exposed_share", ascending=False)
+                nlquery.with_share(view).sort_values("exposed_share", ascending=False)
                 if has_exposure and "total_pop" in view.columns
                 else view
             )
@@ -1170,11 +1167,7 @@ with draft_tab:
             # the rows, so the budget leaves room for both, as the API's `head`
             # does. The row count is a placeholder of the same width at most.
             head = f"QUESTION: {question}\n\n" + _table_header("000", view[key].nunique(), chosen)
-            budget = (
-                rag.PROMPT_CHAR_BUDGET
-                - len(fenced) - len(head) - len(rag.SYSTEM_PROMPT) - 2
-            )
-            prompt_table = fit_rows(flatten(ranked), "exposure", max(budget, 0))
+            prompt_table = rag.fit_prompt_table(ranked, head, fenced)
             table = to_toon(prompt_table, "exposure")
             report = token_report(prompt_table, "exposure")
             st.caption(
@@ -1300,14 +1293,8 @@ with draft_tab:
                     "passages were retrieved). Fix or remove the marker, then approve."
                 )
             else:
-                approved = Path(__file__).resolve().parents[1] / "data" / "processed" / "approved.md"
-                approved.parent.mkdir(parents=True, exist_ok=True)
-                with approved.open("a", encoding="utf-8") as handle:
-                    handle.write(
-                        f"\n\n<!-- approved {datetime.now(timezone.utc):%Y-%m-%d %H:%M}; "
-                        f"{rag.verdict_line(final)} -->\n{edited}\n"
-                    )
-                st.success(f"Appended to {approved.name}. Nothing reaches the brief any other way.")
+                rag.append_approved(APPROVED, edited, final)
+                st.success(f"Appended to {APPROVED.name}. Nothing reaches the brief any other way.")
                 if final["unsupported_numbers"] or final["uncited_sentences"]:
                     st.warning(f"Recorded with the section: {rag.verdict_line(final)}")
 
@@ -1323,9 +1310,7 @@ with translate_tab:
         "were checked against the table."
     )
 
-    approved_path = (
-        Path(__file__).resolve().parents[1] / "data" / "processed" / "approved.md"
-    )
+    approved_path = APPROVED
     # Pre-filled from what a human approved, not from the live draft: translating
     # an unapproved draft would route text around the gate in the tab next door,
     # which is the one thing this workflow is built to prevent. It stays editable,
@@ -1393,14 +1378,16 @@ with log_tab:
         "and include at least one rejection, because a log without one reads as a "
         "log nobody kept."
     )
-    log_path = Path(__file__).resolve().parents[1] / "docs" / "ai_usage_log.md"
+    log_path = usage_log.LOG_PATH
+    if hosted():
+        st.info(HOSTED_REFUSAL.format(what="Adding to the log"))
     with st.form("log"):
         columns = st.columns(4)
         tool = columns[0].text_input("Tool / model")
         task = columns[1].text_input("Task")
         checked = columns[2].text_input("What a human checked")
         outcome = columns[3].selectbox("Outcome", ["accepted", "accepted after fix", "rejected"])
-        if st.form_submit_button("Add entry") and tool:
+        if st.form_submit_button("Add entry", disabled=hosted()) and tool and not hosted():
             row = usage_log.table_row([f"{datetime.now():%a %H:%M}", tool, task, checked, outcome])
             usage_log.append_row(log_path, row)
             st.success("Logged.")

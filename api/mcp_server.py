@@ -38,7 +38,6 @@ import functools
 import sys
 from pathlib import Path
 
-import pandas as pd
 from fastapi import HTTPException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -46,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # The module, not its names: `main.CONTEXT` is then read at call time, so a test
 # (or a rebuilt table) that repoints it is seen here too.
 import api.main as main  # noqa: E402
-from src import rag  # noqa: E402
+from src import nlquery, rag  # noqa: E402
 from src.toon_io import flatten, to_toon  # noqa: E402
 
 # Caps keep every answer small whatever the agent asks for. An agent that needs
@@ -105,13 +104,6 @@ def _header(**facts) -> str:
     return "# " + " ".join(f"{k}={v}" for k, v in facts.items() if v is not None)
 
 
-def _with_share(df: pd.DataFrame) -> pd.DataFrame:
-    """Add `exposed_share`, the figure worth ranking (same rule as `/api/exposure`)."""
-    if {"exposed_pop", "total_pop"} <= set(df.columns):
-        return df.assign(exposed_share=df["exposed_pop"] / df["total_pop"])
-    return df
-
-
 @_tool
 def rank_regions(top_n: int = 10, return_period: int | None = None,
                  country: str | None = None) -> str:
@@ -138,7 +130,7 @@ def rank_regions(top_n: int = 10, return_period: int | None = None,
             raise ToolError(f"{what} {prefix!r}. Country prefixes in the table: "
                             f"{', '.join(known_codes)}. Greece is EL in NUTS.")
         df = df[ids.str.startswith(prefix)]
-    df = _with_share(df)
+    df = nlquery.with_share(df)
     # Share when we have it, absolute count otherwise - and the header says which,
     # because the two rankings answer different questions.
     by = "exposed_share" if "exposed_share" in df.columns else "exposed_pop"
@@ -171,7 +163,7 @@ def profile_regions(region_ids: list[str]) -> str:
                         "profiled at once. Narrow the list, or call rank_regions with a country.")
     df = main._table()
     key = main._region_key(df)
-    exposure = _with_share(df[df[key].astype(str).str.upper().isin(wanted)])
+    exposure = nlquery.with_share(df[df[key].astype(str).str.upper().isin(wanted)])
     # Unknown ids are reported, not silently skipped: "no such region" and
     # "region with no exposure" must not look alike to the agent.
     missing = sorted(set(wanted) - set(exposure[key].astype(str).str.upper()))

@@ -51,7 +51,7 @@ from pydantic import BaseModel, Field, field_validator
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import nlquery, rag, translate  # noqa: E402
-from src.toon_io import fit_rows, flatten, to_toon, token_report  # noqa: E402
+from src.toon_io import to_toon, token_report  # noqa: E402
 from src.demographics import LEGACY_COLUMNS, with_current_names  # noqa: E402
 from src.vulnerability import sensitivity  # noqa: E402
 from src.policy_tool import EU27  # noqa: E402
@@ -326,8 +326,7 @@ def exposure(return_period: int | None = None) -> dict:
     df = _table()
     key = _region_key(df)
     df, period, defaulted = _one_return_period(df, return_period)
-    if {"exposed_pop", "total_pop"} <= set(df.columns):
-        df = df.assign(exposed_share=df["exposed_pop"] / df["total_pop"])
+    df = nlquery.with_share(df)
 
     # Membership travels on each row so a UI can show the EU-27, which every
     # EU-level figure in the brief is quoted on, without dropping the other ten
@@ -727,10 +726,8 @@ def draft(req: DraftRequest) -> dict:
     # note below must not claim a ranking it did not make.
     ranked = {"exposed_pop", "total_pop"} <= set(df.columns)
     if ranked:
-        df = df.assign(exposed_share=df["exposed_pop"] / df["total_pop"]).sort_values(
-            "exposed_share", ascending=False
-        )
-    # flatten() before encoding, because it is the only thing that drops
+        df = nlquery.with_share(df).sort_values("exposed_share", ascending=False)
+    # `rag.fit_prompt_table` flattens before encoding, because that is what drops
     # `geometry` - and the frozen table is saved from a GeoDataFrame, so the
     # column is there. A polygon is thousands of tokens of coordinates the model
     # can do nothing with, times `rows`, and it would be the bulk of the prompt.
@@ -747,8 +744,7 @@ def draft(req: DraftRequest) -> dict:
         "or a count of regions from it."
     )
     head = f"QUESTION: {req.question}\n\n{note}\nTABLE:\n"
-    budget = rag.PROMPT_CHAR_BUDGET - len(rag.SYSTEM_PROMPT) - len(head) - len(fenced) - 2
-    df = fit_rows(flatten(df.head(req.rows)), "exposure", max(budget, 0))
+    df = rag.fit_prompt_table(df.head(req.rows), head, fenced)
     table = to_toon(df, "exposure")
     prompt = rag.draft_prompt(req.question, f"{note}\nTABLE:\n{table}", fenced)
     try:
@@ -1023,10 +1019,7 @@ def approve(
             detail=f"Not approved: {markers} cites no source ({scope}). Fix or "
                    "remove the marker, then approve again.",
         )
-    APPROVED.parent.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
-    with APPROVED.open("a", encoding="utf-8") as handle:
-        handle.write(f"\n\n<!-- approved {stamp}; {rag.verdict_line(check)} -->\n{req.text}\n")
+    stamp = rag.append_approved(APPROVED, req.text, check)
     return {"written_to": APPROVED.name, "approved_at": stamp, "verification": check}
 
 

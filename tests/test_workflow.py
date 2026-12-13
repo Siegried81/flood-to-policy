@@ -105,7 +105,7 @@ def graph(monkeypatch):
 
         def run():
             return app.invoke({"question": "Is an assessment required?",
-                               "exposure_toon": "exposure[1]{nuts,people}:\nBE1,100"}, config)
+                               "exposure": [{"nuts": "BE1", "people": 100}]}, config)
 
         def resume(decision):
             return app.invoke(Command(resume=decision), config)
@@ -115,7 +115,8 @@ def graph(monkeypatch):
             return [
                 name
                 for chunk in app.stream(
-                    {"question": "Is an assessment required?", "exposure_toon": "t"}, config
+                    {"question": "Is an assessment required?", "exposure": [{"nuts": "BE1", "people": 100}]},
+                    config
                 )
                 for name in chunk
                 if not name.startswith("__")
@@ -192,6 +193,56 @@ def test_the_draft_prompt_fences_the_passages(graph):
     assert '<source id="S1" origin="floods_directive.txt">' in prompt
     assert "<\\/source>" in prompt
     assert prompt.count("</source>") == 1  # only the one the fence itself closes
+
+
+def _run_with(exposure):
+    """One run of a fresh graph on `exposure`, with the provider recorded."""
+    from langgraph.checkpoint.memory import MemorySaver
+
+    config = {"configurable": {"thread_id": "t"}, "recursion_limit": workflow.RECURSION_LIMIT}
+    return workflow.build_graph(MemorySaver()).invoke(
+        {"question": "Which regions first?", "exposure": exposure}, config)
+
+
+def test_the_draft_prompt_is_cut_to_the_budget(monkeypatch):
+    """The documented call passed the whole frozen table, about 1.6 million
+    characters: Groq answers 413 and Ollama silently drops the prompt's start,
+    where the citation rules are. `_draft` cuts the rows as both UIs do, and the
+    verify step checks numbers against the rows that were sent."""
+    recorder = _Recorder()
+    monkeypatch.setattr(rag, "search", lambda question, k=5: [PASSAGE])
+    monkeypatch.setattr(rag, "complete_with_provider", recorder)
+    rows = [{"nuts_id": f"DE{i:04d}", "return_period": 100, "exposed_pop": 1000 + i,
+             "total_pop": 50_000 + i} for i in range(5000)]
+    state = _run_with(rows)
+
+    assert len(recorder.prompts[0]) + len(rag.SYSTEM_PROMPT) <= rag.PROMPT_CHAR_BUDGET
+    assert "DE0000" in recorder.prompts[0]  # the head of the ranked rows is kept
+    assert state["exposure_toon"] in recorder.prompts[0]
+    assert "DE4999" not in state["exposure_toon"]
+
+
+def test_rows_mixing_return_periods_are_refused(monkeypatch):
+    """The flood extents are nested: a 1-in-100 region is also in the 1-in-500
+    extent, so a table holding both counts people twice."""
+    recorder = _Recorder()
+    monkeypatch.setattr(rag, "search", lambda question, k=5: [PASSAGE])
+    monkeypatch.setattr(rag, "complete_with_provider", recorder)
+    rows = [{"nuts_id": "BE1", "return_period": rp, "exposed_pop": 1} for rp in (100, 500)]
+    with pytest.raises(ValueError, match="return periods"):
+        _run_with(rows)
+    assert recorder.prompts == []
+
+
+def test_a_run_without_exposure_rows_is_refused(monkeypatch):
+    """No rows (or the old `exposure_toon` key, which the graph ignores) would
+    draft a brief from the passages alone, with no figure to check."""
+    recorder = _Recorder()
+    monkeypatch.setattr(rag, "search", lambda question, k=5: [PASSAGE])
+    monkeypatch.setattr(rag, "complete_with_provider", recorder)
+    with pytest.raises(ValueError, match="no exposure rows"):
+        _run_with([])
+    assert recorder.prompts == []
 
 
 def test_the_gate_reports_which_provider_answered(graph):

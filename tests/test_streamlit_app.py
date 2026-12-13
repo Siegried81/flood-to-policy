@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import tempfile
 import time
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -146,7 +147,11 @@ def _frozen(
     # that outcome for ten minutes, so it is cleared like cache_data.
     st.cache_data.clear()
     st.cache_resource.clear()
+    # The AI log tab renders docs/ai_usage_log.md, which is gitignored: a page
+    # assertion would read the dev machine's own log and pass only in CI.
     with (
+        tempfile.TemporaryDirectory() as no_log,
+        patch.object(usage_log, "LOG_PATH", pathlib.Path(no_log) / "ai_usage_log.md"),
         patch.object(pathlib.Path, "exists", exists),
         patch.object(pathlib.Path, "stat", stat),
         patch.object(pd, "read_parquet", read_parquet),
@@ -1526,6 +1531,22 @@ def test_the_hosted_demo_disables_draft_translate_approve_and_free_text_ask(monk
     assert not called
 
 
+def test_the_hosted_demo_does_not_write_the_ai_log(monkeypatch, tmp_path):
+    """The log form wrote to docs/ai_usage_log.md under HOSTED=1, so any visitor
+    of a public deployment could add rows that every later visitor is shown."""
+    log = tmp_path / "ai_usage_log.md"
+    log.write_text("| Time | Tool |\n|---|---|\n", encoding="utf-8")
+    monkeypatch.setenv("HOSTED", "1")
+    with _frozen(_nested_table()), patch.object(usage_log, "LOG_PATH", log):
+        app_test = AppTest.from_file(str(APP), default_timeout=60).run()
+        next(t for t in app_test.text_input if t.label == "Tool / model").set_value("x")
+        app_test.run()
+        assert next(b for b in app_test.button if b.label == "Add entry").disabled
+    assert app_test.exception == []
+    assert "Adding to the log is disabled in the hosted demo" in _texts(app_test)
+    assert log.read_text(encoding="utf-8") == "| Time | Tool |\n|---|---|\n"
+
+
 def test_an_empty_approval_is_refused_with_a_warning(monkeypatch, tmp_path):
     target = tmp_path / "approved.md"
     table = _nested_table()
@@ -1572,11 +1593,18 @@ def test_the_draft_shows_the_dont_know_count(monkeypatch):
     assert shown["Answered I DON'T KNOW"] == "1"
 
 
-def test_the_approval_stamp_is_utc():
+def test_the_approval_stamp_is_utc(tmp_path):
     """The API stamps in UTC; a local clock would put the same approval at two
-    different times in one file."""
-    source = APP.read_text(encoding="utf-8")
-    assert "datetime.now(timezone.utc):%Y-%m-%d %H:%M" in source
+    different times in one file. Both write through `rag.append_approved`."""
+    from datetime import datetime, timedelta, timezone
+
+    assert "rag.append_approved(" in APP.read_text(encoding="utf-8")
+    check = {"invalid_citations": [], "uncited_sentences": [], "sources_known": False}
+    stamp = rag.append_approved(tmp_path / "approved.md", "Text [S1].", check)
+    written = datetime.strptime(stamp, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+    assert abs(datetime.now(timezone.utc) - written) < timedelta(minutes=2)
+    assert f"<!-- approved {stamp}; verified: citations ok" in (tmp_path / "approved.md").read_text(
+        encoding="utf-8")
 
 
 def test_a_missing_corpus_is_an_error_not_a_traceback(monkeypatch):

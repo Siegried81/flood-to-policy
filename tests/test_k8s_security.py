@@ -82,3 +82,12 @@ def test_the_chown_upgrade_waits_checks_and_applies_the_new_manifest():
     assert block.index("while kubectl get pod -l app=flood-ollama") < block.index("ollama-chown")
     assert "find /m ! -user 10001" in block
     assert "&& kubectl apply -f flood-to-policy.yaml" in block
+
+
+def test_the_streamlit_pod_runs_in_hosted_mode():
+    """The Streamlit page approves and drafts without a token. In a cluster every
+    pod has a private address, and the README suggests an Ingress to it, so the
+    pod must refuse model and write actions as the public demo does."""
+    pod = dict(PODS)["flood-to-policy.yaml:Deployment/flood-app"]
+    env = {e["name"]: e.get("value") for e in pod["containers"][0].get("env", [])}
+    assert env.get("HOSTED") == "1"

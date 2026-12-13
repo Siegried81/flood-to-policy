@@ -215,7 +215,7 @@ def fmt_share(value: Any) -> str:
     if _missing(value):
         return NA
     pct = float(value) * 100
-    if 0 < pct < 0.5:
+    if 0 < pct and f"{pct:.0f}" == "0":  # 0.5 rounds to "0" (round half to even)
         return "<1 %"
     return f"{pct:.0f} %"
 

@@ -65,16 +65,29 @@ above the minimum size and would be stored as the data, a silent permanent succe
 ## Running it
 
 ```python
+import pandas as pd
 from langgraph.types import Command
+from src.nlquery import with_share
+from src.toon_io import flatten
 from src.workflow import RECURSION_LIMIT, build_graph
-from src.toon_io import to_toon
+
+table = pd.read_parquet("data/processed/exposure.parquet")
+# One return period: the extents are nested, so the 1-in-100 rows are also in the
+# 1-in-500 ones. Ranked by share, because `_draft` keeps the head that fits the budget.
+rp100 = with_share(flatten(table[table["return_period"] == 100]))
+rows = rp100.sort_values("exposed_share", ascending=False).to_dict("records")
 
 app = build_graph()               # keep it: its checkpointer holds the paused run
 config = {"configurable": {"thread_id": "brief-1"}, "recursion_limit": RECURSION_LIMIT}
 state = app.invoke({"question": "Which communes should be prioritised for a warning system?",
-                    "exposure_toon": to_toon(frozen_exposure_table, "exposure")}, config)
+                    "exposure": rows}, config)
 print(state["__interrupt__"])     # the draft awaiting a decision
 app.invoke(Command(resume="approve"), config)   # or resume with the edited text
 ```
+
+`_draft` cuts the rows to `rag.PROMPT_CHAR_BUDGET` (11,000 characters), as both UIs do,
+and refuses rows that mix return periods. The whole table would be about 1.6 million
+characters: Groq answers 413 and the Ollama fallback drops the start of the prompt
+without saying so.
 
 `run()` is the one-shot form of the first call; it cannot be resumed.
