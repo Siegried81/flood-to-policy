@@ -174,7 +174,7 @@ proposal, not adopted.
 - No casualty or loss figure: Risk Data Hub rows are nested by administrative level and
   averaged across DFO, EM-DAT and HANZE; an unfiltered sum counts an event four times.
 - No prediction: the hazard layer models river flooding only, for basins above about
-  150 km2, and omits surface runoff, a large part of what happened in Wallonia in 2021.
+  150 km², and omits surface runoff, a large part of what happened in Wallonia in 2021.
 - The cross-border figures are a floor; the climate figures are medians and quartiles.
 - No figure here is a statutory hazard or risk map; where it disagrees with a Member
   State's map, theirs is the one the law reads. When quoting a return period, say which

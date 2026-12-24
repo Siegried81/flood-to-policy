@@ -11,6 +11,7 @@ bandwidth in about 27 runs), so there the file IS a pointer and the size check
 is skipped, saying why. It runs on any machine that has done `git lfs pull`,
 and the publish workflow checks out with `lfs: true`.
 """
+import posixpath
 import re
 from pathlib import Path
 
@@ -50,3 +51,11 @@ def test_team_map_points_at_the_public_file():
 @needs_team_map
 def test_team_map_file_is_the_full_map():
     assert TEAM_MAP.stat().st_size > 1_000_000
+
+
+def test_the_image_links_the_map_where_streamlit_reads_it():
+    """The image keeps one copy of the map, in dist/; the link must resolve to it."""
+    target, link = re.search(r"ln -sf (\S+) (\S+)", (ROOT / "Dockerfile").read_text(encoding="utf-8")).groups()
+    assert WEB / link == TEAM_MAP
+    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(link), target))
+    assert resolved == "dist/team9/flood_map.html"

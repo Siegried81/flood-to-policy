@@ -121,7 +121,7 @@ and the two never enter one sum. What each figure cannot say is in
 
 ## 6. The LLM layer
 
-A LangGraph workflow (`src/workflow.py`), not an agent: retrieve passages from the
+A fixed sequence, not an agent: retrieve passages from the
 policy corpus (`src/rag.py`, BM25 over `data/raw/`), draft with a model (Anthropic,
 Groq or a local Ollama), check the draft (numbers must exist in the sources, every
 sentence cites a passage, negations survive translation) and stop at a human approval
@@ -138,8 +138,8 @@ demo needs the network. Doc figures are held to the code by
 
 | Fact | Where it comes from |
 |---|---|
-| <!-- numbers:tests_collected -->1,338<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
-| <!-- numbers:sources_declared -->93<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->43<!-- /numbers --> licensed | `config/sources.yaml` entries |
+| <!-- numbers:tests_collected -->1,315<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
+| <!-- numbers:sources_declared -->91<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->43<!-- /numbers --> licensed | `config/sources.yaml` entries |
 
 ## 8. Running it
 

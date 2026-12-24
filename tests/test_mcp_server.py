@@ -174,3 +174,25 @@ def test_api_error_detail_reaches_the_model_through_the_server(frozen):
     server = mcp_tools.build_server()
     with pytest.raises(ToolError, match="Available: \\[10, 100\\]"):
         asyncio.run(server.call_tool("rank_regions", {"return_period": 50}))
+
+
+def test_rank_can_be_limited_to_the_eu27(monkeypatch):
+    table = pd.DataFrame({"nuts_id": ["NO020", "BE100"], "return_period": 100,
+                          "exposed_pop": [90.0, 10.0], "total_pop": [100.0, 100.0]})
+    monkeypatch.setattr(main, "_table", lambda: table)
+    assert _rows(mcp_tools.rank_regions(), "regions") == ["NO020", "BE100"]
+    out = mcp_tools.rank_regions(eu_only=True)
+    assert _rows(out, "regions") == ["BE100"] and "scope=EU-27" in out
+    with pytest.raises(mcp_tools.ToolError, match="NO is not one of the 27"):
+        mcp_tools.rank_regions(country="NO", eu_only=True)
+
+
+def test_a_profile_shows_the_main_context_columns_only(frozen, tmp_path):
+    pd.DataFrame({"nuts_id": ["BE31"], "change_pct_ensemble_median_2041_2070": [4.2],
+                  "ensemble_members_2041_2070": [2],
+                  "ensemble_agrees_on_sign_2041_2070": [True], "hera_river_cells": [7]}
+                 ).to_parquet(tmp_path / "context.parquet")
+    out = mcp_tools.profile_regions(["BE31"])
+    assert "change_pct_ensemble_median_2041_2070" in out and "ensemble_members_2041_2070" in out
+    assert "ensemble_agrees_on_sign_2041_2070" in out
+    assert "hera_river_cells" not in out

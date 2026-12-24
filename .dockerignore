@@ -58,6 +58,10 @@ notebooks/
 # the local AI log.
 docs/perso/
 docs/ai_usage_log.md
+docs/cems_flood_wiki_review.md
+docs/copernicus_review.md
+docs/tab_review.md
+docs/hackathon/policy_brief_team9.docx
 
 # Power BI: the report and semantic-model text definitions travel for the tests;
 # the regenerated CSVs / TopoJSON (bi/data) and the binary .pbix do not.

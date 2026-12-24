@@ -52,6 +52,7 @@ from src.policy_tool import EU27  # noqa: E402
 # requirement of the kit - unlike tiktoken, see the note in src/toon_io.py.
 from api.main import climate_periods, vulnerability_indicators  # noqa: E402
 from api.main import APPROVED, MODEL_SPREAD_PP, HOSTED_REFUSAL, hosted, sign_column, with_size_uncertain  # noqa: E402
+from api.main import _provider_errors  # noqa: E402
 
 st.set_page_config(page_title="Flood exposure, Europe", layout="wide")
 
@@ -164,6 +165,11 @@ def _load_geometry(mtime: float) -> list[dict]:
     return svgmap.load_features(GEOMETRY_CACHE)
 
 
+# 200 reweightings take about half a second, and every tab reruns on every click.
+# Bounded: every combination of settings is a new entry, for the life of the process.
+_sensitivity = st.cache_data(sensitivity, show_spinner=False, max_entries=32)
+
+
 def load_web_story() -> dict | None:
     """The built July 2021 story, the same `event_2021_web.json` the React Space
     reads, so this tab and the Space tell one story from one file and cannot drift."""
@@ -188,7 +194,7 @@ def _freeze_banner(df: pd.DataFrame, key: str | None = None) -> None:
     stamp = datetime.fromtimestamp(EXPOSURE_CACHE.stat().st_mtime)
     keyed = f" · keyed on `{key}`" if key else ""
     st.caption(
-        f"Frozen table · {len(df):,} rows · computed {stamp:%d %b %H:%M}{keyed} · "
+        f"Frozen table · {len(df):,} rows · table file dated {stamp:%d %b %Y}{keyed} · "
         "every figure below and in the draft comes from this one run."
     )
 
@@ -686,7 +692,10 @@ with map_tab:
                      for f in (features or [])}
             top = shares.nlargest(15, ranked)[[key, ranked]]
             top = top.assign(region=[f"{names[c]} ({c})" if names.get(c) else c for c in top[key]])
-            st.bar_chart(top, x="region", y=ranked, sort=f"-{ranked}")
+            if ranked == "exposed_share":
+                top[ranked] *= 100
+            st.bar_chart(top, x="region", y=ranked, sort=f"-{ranked}",
+                         y_label="% of residents" if ranked == "exposed_share" else "people")
             if ranked == "exposed_share":
                 st.caption("Share of residents exposed. Ranking by absolute count would just rank by size.")
         else:
@@ -722,7 +731,8 @@ with context_tab:
         "here describes the ground and the future around an exposure count "
         "without being one, which is exactly why it is not merged into the "
         "exposure table: the vulnerability index is a weighted mean over whatever "
-        "numeric columns it finds."
+        "numeric columns it finds. It covers every country in the table, whatever "
+        "the EU-27 choice at the top of the page."
     )
 
     if context is None:
@@ -735,7 +745,7 @@ with context_tab:
         )
     else:
         stamp = datetime.fromtimestamp(CONTEXT_CACHE.stat().st_mtime)
-        st.caption(f"Context table · {len(context):,} regions · computed {stamp:%d %b %H:%M}")
+        st.caption(f"Context table · {len(context):,} regions · table file dated {stamp:%d %b %Y}")
 
         st.markdown("#### River discharge, against the 1971 to 2000 reference")
         st.info(
@@ -875,14 +885,13 @@ with context_tab:
             if covered is not None:
                 outside = context[~covered.fillna(False)]
                 if len(outside):
-                    # The caveat that stops a false accusation. Measured on the
-                    # real service: the layer carries 26 country codes across both
-                    # reporting cycles and Ireland is not one of them.
+                    # The caveat that stops a false accusation: Ireland and
+                    # Lithuania are Member States the layer does not carry.
                     st.error(
                         f"**{len(outside):,} regions are in a country this dataset "
                         "never covered**, so their blank is not a finding about "
-                        "that country. Ireland reports nothing here at all, for a "
-                        "Member State that certainly designates areas. Their share "
+                        "that country. Two of those countries, Ireland and Lithuania, are Member "
+                        "States bound by the Directive. Their share "
                         "is left empty rather than set to zero."
                     )
             # The regions whose share exists at all, which is the denominator
@@ -1002,10 +1011,10 @@ with vuln_tab:
         )
     chosen_indicators = st.multiselect("Indicators", indicators, default=indicators[:3])
     perturbation = st.slider("Weight perturbation", 0.0, 0.9, 0.3, 0.1)
-    top_n = st.number_input("Top N to test stability against", 3, 50, 10)
+    top_n = st.number_input("Top N to test stability against", 1, 100, 10)
 
     if chosen_indicators:
-        ranked = sensitivity(
+        ranked = _sensitivity(
             # `view` is already one row per region, because it is one return
             # period. drop_duplicates is a guard against a table that repeats a
             # region for some other reason; passing the whole table here instead
@@ -1080,7 +1089,7 @@ with ask_tab:
             )
     except nlquery.SpecError as exc:
         st.error(f"**Query refused.** {exc}")
-    except Exception as exc:
+    except _provider_errors() as exc:
         # Same wording as the draft tab: an upstream failure, not a broken page,
         # and the spec route above still works without any model.
         st.error(f"No model reachable: {exc}. The spec route above needs none.")
@@ -1101,20 +1110,6 @@ with ask_tab:
                 + (f" ({ask_answer.fallback_reason})" if ask_answer.fallback_reason else "")
                 + ". Log it in the AI usage tab if it reaches the brief."
             )
-
-def _table_header(rows, regions, period) -> str:
-    """The label put above the prompt table: what the rows are and are not.
-
-    One definition for the budget and the prompt, so the characters reserved for
-    it are the characters sent.
-    """
-    return (
-        f"TABLE: the {rows} most exposed of {regions} NUTS3 regions at the "
-        f"1-in-{period} year return period, ranked by the share of their own "
-        "population exposed. This is a ranked extract, not the whole table: do "
-        f"not state a European total or a count of regions from it.\n"
-    )
-
 
 # --- Draft ----------------------------------------------------------------------
 with draft_tab:
@@ -1160,10 +1155,10 @@ with draft_tab:
             #
             # Ranked by share, because the rows have to be chosen by something and
             # "the first 200 alphabetically" is not a criterion a brief can quote.
+            by_share = has_exposure and "total_pop" in view.columns
             ranked = (
                 nlquery.with_share(view).sort_values("exposed_share", ascending=False)
-                if has_exposure and "total_pop" in view.columns
-                else view
+                if by_share else view
             )
             # The ceiling is the provider's PER-MINUTE budget, not its context
             # window. It is read from `rag` rather than restated here: the number
@@ -1172,16 +1167,19 @@ with draft_tab:
             fenced = rag.fence(passages)
             # The table block's header and draft_prompt's QUESTION line travel with
             # the rows, so the budget leaves room for both, as the API's `head`
-            # does. The row count is a placeholder of the same width at most.
-            head = f"QUESTION: {question}\n\n" + _table_header("000", view[key].nunique(), chosen)
+            # does.
+            header = rag.table_note(view[key].nunique(), chosen, ranked=by_share,
+                                    eu_only=eu_only) + "\nTABLE:\n"
+            head = f"QUESTION: {question}\n\n{header}"
             prompt_table = rag.fit_prompt_table(ranked, head, fenced)
             table = to_toon(prompt_table, "exposure")
             report = token_report(prompt_table, "exposure")
             st.caption(
-                f"Prompt table: the **{len(prompt_table)} most exposed of "
-                f"{view[key].nunique():,} regions** at the 1-in-{chosen} year "
-                "scenario, ranked by the share of their own population exposed. "
-                "A ranked extract, and the prompt says so, a model handed forty "
+                f"Prompt table: **{len(prompt_table)} of "
+                f"{view[key].nunique():,} regions** at the 1-in-{chosen} year scenario, "
+                + ("the most exposed by share of their own population. " if by_share
+                   else "in file order. ")
+                + "An extract, and the prompt says so, a model handed forty "
                 "rows with no label will quote a European total from them."
             )
             if report.get("available", True):
@@ -1202,18 +1200,17 @@ with draft_tab:
             if st.button("Draft this section"):
                 # The table block on its own, because it is also what the
                 # numbers in the draft are checked against below.
-                table_block = _table_header(len(prompt_table), view[key].nunique(), chosen) + table
+                table_block = header + table
                 prompt = rag.draft_prompt(question, table_block, fenced)
                 # Cleared before the call: if it fails, the earlier draft must not
                 # stay on screen, approvable under the new question.
-                for name in ("draft", "passages", "draft_table"):
+                for name in ("draft", "passages", "draft_table", "draft_scope"):
                     st.session_state.pop(name, None)
                 try:
                     completion = rag.complete(prompt)
                 except rag.TruncatedCompletion:
                     # Before the catch-all: nothing was unreachable, the answer was
                     # too long, so the reader is told what to change.
-                    completion = None
                     st.error(
                         "The model stopped at its token limit before the draft was "
                         "finished. A cut draft is not kept: ask a narrower question. "
@@ -1222,39 +1219,32 @@ with draft_tab:
                     )
                 except rag.EmptyCompletion as exc:
                     # A provider that answered with nothing is not unreachable.
-                    completion = None
                     st.error(f"The model returned an empty completion ({exc}). Nothing was drafted.")
-                except Exception as exc:
+                except _provider_errors() as exc:
                     # A dead provider, a rate limit, a 5xx from the model. Named as
                     # an upstream failure, because an unhandled traceback in front
                     # of a jury reads as a broken deliverable rather than a broken
                     # network, and the retrieved passages above are still useful.
-                    completion = None
                     st.error(f"No model reachable: {exc}")
                 else:
-                    if completion is None:
-                        # The provider can answer with message.content: null, which
-                        # `rag.complete` passes straight through. Verification runs
-                        # regexes over the text, so storing None would resurface as
-                        # a TypeError out of grounding_score, lines from the cause.
-                        st.error(
-                            "The model returned an empty completion. Nothing was "
-                            "drafted, so there is nothing to verify, retry, or "
-                            "check the provider."
-                        )
-                if completion is not None:
                     st.session_state["draft"] = completion
                     st.session_state["passages"] = passages
                     st.session_state["draft_table"] = table_block
+                    st.session_state["draft_scope"] = (chosen, eu_only)
 
-    # `.get`, not `in`: an earlier run may have stored nothing, and a None draft
-    # must not reach the verification below.
     if st.session_state.get("draft"):
         draft, passages = st.session_state["draft"], st.session_state["passages"]
         table_ref = st.session_state.get("draft_table", "")
         check = rag.verify(draft, passages, table_ref)
         bad = check["invalid_citations"]
 
+        if st.session_state["draft_scope"] != (chosen, eu_only):
+            period, was_eu = st.session_state["draft_scope"]
+            st.warning(
+                f"This draft was written for the 1-in-{period} year flood, "
+                f"{'EU-27' if was_eu else 'all countries'}. The choice at the top of the "
+                "page has changed since: draft again before quoting it for the new one."
+            )
         verdict = st.columns(5)
         verdict[0].metric("Lexical grounding", f"{check['grounding']:.0%}")
         verdict[1].metric("Invalid citations", len(bad) or "none")
@@ -1346,29 +1336,40 @@ with translate_tab:
     if hosted():
         st.info(HOSTED_REFUSAL.format(what="Translation"))
     if st.button("Translate", type="primary", disabled=not source.strip() or hosted()):
+        # An earlier translation stays on screen after a failure, and is named so.
+        earlier = " The text below is the earlier translation." if "translation" in st.session_state else ""
         try:
             result = translate.translate(source, language)
         except translate.TranslationFailed as exc:
             # The failure this tab exists for. Shown as an error with the figure
             # named, never as a paragraph: a translation that moved a number reads
             # perfectly and is wrong, which is the worst thing a brief can be.
-            st.error(f"Not shown: {exc}")
+            st.error(f"Not shown: {exc}{earlier}")
+        except _provider_errors() as exc:
+            # Before ValueError: a reply that is not JSON is both.
+            st.error(f"No model reachable: {exc}.{earlier}")
         except ValueError as exc:
             st.warning(str(exc))
-        except Exception as exc:
-            st.error(f"No model reachable: {exc}")
         else:
-            st.session_state["translation"] = result
+            st.session_state["translation"] = (source, result)
+            st.session_state["translated_text"] = result.text
 
-    result = st.session_state.get("translation")
-    if result is not None and result.language == language:
-        st.success(
-            f"{result.numbers} figures and {result.citations} citations checked "
-            f"against the English, digit by digit."
-        )
+    checked_source, result = st.session_state.get("translation", (None, None))
+    # Always shown, since it may hold hand corrections; verified only while neither
+    # text has changed since the check.
+    if result is not None:
+        st.session_state.setdefault("translated_text", result.text)
+        if st.session_state["translated_text"] == result.text and checked_source == source:
+            st.success(
+                f"{result.numbers} figures and {result.citations} citations checked "
+                f"against the English, digit by digit."
+            )
+        else:
+            st.warning("The English or the translation was edited since the check: the figures and citations below are "
+                       "no longer verified.")
         st.text_area(
             f"{translate.LANGUAGES[result.language]}: edit freely",
-            result.text, height=220, key="translated_text",
+            height=220, key="translated_text",
         )
         st.caption(
             "The check compares digits, not formatting: 29,727,887 and "
@@ -1394,10 +1395,18 @@ with log_tab:
         task = columns[1].text_input("Task")
         checked = columns[2].text_input("What a human checked")
         outcome = columns[3].selectbox("Outcome", ["accepted", "accepted after fix", "rejected"])
-        if st.form_submit_button("Add entry", disabled=hosted()) and tool and not hosted():
+        submitted = st.form_submit_button("Add entry", disabled=hosted()) and not hosted()
+        if submitted and not tool.strip():
+            st.warning("Not logged: name the tool or model first.")
+        elif submitted:
             row = usage_log.table_row([f"{datetime.now():%a %H:%M}", tool, task, checked, outcome])
-            usage_log.append_row(log_path, row)
-            st.success("Logged.")
+            try:
+                usage_log.append_row(log_path, row)
+            except OSError as exc:
+                # A bind-mounted docs/ the container's user may not write to.
+                st.error(f"Not logged, the file cannot be written: {exc}")
+            else:
+                st.success("Logged.")
     if log_path.exists():
         st.markdown(
             usage_log.unlink_relative_docs(log_path.read_text(encoding="utf-8"))

@@ -26,9 +26,8 @@ changes to what a figure means in [decisions.md](decisions.md).
 
 **The hazard and the exposure count**
 
-- **River flooding only**, basins above about 150 km2, no surface runoff, which was a
-  large part of July 2021 in Wallonia ([`src/events.py`](../src/events.py) module
-  docstring). Dottori et al. 2022 find the maps reproduce about two thirds of the
+- **River flooding only**, basins above about 150 km², no surface runoff, which was a
+  large part of July 2021 in Wallonia. Dottori et al. 2022 find the maps reproduce about two thirds of the
   reference extent and over-estimate below RP100.
 - **No dykes in the water**: every headcount in `exposure.parquet` is undefended; quote
   it with the residual figure behind the design standards (`context.parquet`).
@@ -127,8 +126,6 @@ changes to what a figure means in [decisions.md](decisions.md).
   - The false alarm ratio runs from 0.70 to 0.98 depending on the truth (0.70 against
     the extent Wallonia recorded, 0.98 against the JRC observed layer). Against the
     satellite maps it is high partly because a snapshot is not the peak.
-- **Reported events are a probe, never evidence**: news coverage is biased by attention
-  and language; nothing from `src/events.py` enters a ranking.
 
 **The map and the text**
 
@@ -136,8 +133,8 @@ changes to what a figure means in [decisions.md](decisions.md).
   "not measured", never zero. Outermost regions are drawn but do not set the viewport.
 - **The retrieval layer cites only what it holds**: a source enters the index once
   `python -m src.fetch` has run, and a few acts stay unciteable (the Belgian Insurance
-  Act, whose ELI robots.txt disallows). A draft passes only above a 0.7 lexical grounding
-  score, and then only to a human ([workflow.md](workflow.md)).
+  Act, whose ELI robots.txt disallows). A draft under a 0.7 lexical grounding
+  score is flagged in React, and every draft goes to a human ([workflow.md](workflow.md)).
 
 ## 2. Designed and not built
 

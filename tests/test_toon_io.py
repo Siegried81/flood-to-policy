@@ -168,3 +168,11 @@ def test_a_budget_too_small_for_the_header_returns_nothing_rather_than_raising()
 
 def test_an_empty_frame_comes_back_empty():
     assert fit_rows(pd.DataFrame(), "t", 1000).empty
+
+
+def test_every_missing_value_is_null():
+    import numpy as np
+
+    from src.toon_io import _cell
+
+    assert [_cell(v) for v in (None, float("nan"), np.float32("nan"), pd.NA, pd.NaT)] == ["null"] * 5

@@ -652,10 +652,14 @@ def test_a_build_that_reuses_a_parked_period_warns_and_still_writes(tmp_path, mo
         monkeypatch.setattr(build, name, value)
     part = build._part_path(100, mode="fraction", min_depth_m=build.DEFAULT_MIN_DEPTH_M,
                             masks=[build.PERMANENT_WATER, build.SPURIOUS_AREAS])
-    admin.assign(return_period=100, hazard_coverage=1.0, exposed_pop=2.0).to_parquet(part)
+    admin = pd.concat([admin, admin.assign(nuts_id="ES703")])
+    # The second row is a zero parked before MIN_HAZARD_COVERAGE existed.
+    admin.assign(return_period=100, hazard_coverage=[1.0, 0.13],
+                 exposed_pop=[2.0, 0.0]).to_parquet(part)
     os.utime(part, (1000, 1000))
     monkeypatch.setattr(sys, "argv", ["build_exposure.py", "--no-indicators"])
 
     assert build.main() == 0
     assert "Europe_RP100_filled_depth.tif" in capsys.readouterr().out.split("WARNING:")[1]
-    assert pd.read_parquet(out)["exposed_pop"].tolist() == [2.0]
+    written = pd.read_parquet(out)["exposed_pop"]
+    assert written.iloc[0] == 2.0 and pd.isna(written.iloc[1])

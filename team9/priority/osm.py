@@ -92,7 +92,8 @@ def overpass(query, log=print):
             return js, url
         except urllib.error.HTTPError as e:
             last = e
-            wait = int(e.headers.get("Retry-After") or 0) if e.code == 429 else 0
+            after = e.headers.get("Retry-After") or ""  # seconds, or an HTTP date: then the backoff applies
+            wait = int(after) if e.code == 429 and after.isdigit() else 0
             e.close()  # release the socket (otherwise left in CLOSE-WAIT)
         except (urllib.error.URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as e:
             last, wait = e, 0

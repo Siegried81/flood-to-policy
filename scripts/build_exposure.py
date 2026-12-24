@@ -598,12 +598,21 @@ def _exposure_one_period(
             "exposed_pop": scaled,
         }
     )
-    # A unit no window ever covered is NOT a measured zero, and neither is one
-    # covered below MIN_HAZARD_COVERAGE (see src/exposure.py).
-    unmeasured = frame["hazard_coverage"].isna() | (frame["hazard_coverage"] < MIN_HAZARD_COVERAGE)
-    frame.loc[unmeasured, "exposed_pop"] = np.nan
+    _blank_unmeasured(frame)
     frame.loc[frame["cells_counted"] == 0, "hazard_coverage"] = np.nan
     return frame
+
+
+def _blank_unmeasured(frame: pd.DataFrame) -> None:
+    """Set `exposed_pop` to NaN, in place, wherever the unit was not measured.
+
+    A unit no window ever covered is NOT a measured zero, and neither is one
+    covered below MIN_HAZARD_COVERAGE (see src/exposure.py). Applied when a
+    period is computed and again when the parked ones are assembled, since a
+    parked part may hold zeros for unmeasured units.
+    """
+    unmeasured = frame["hazard_coverage"].isna() | (frame["hazard_coverage"] < MIN_HAZARD_COVERAGE)
+    frame.loc[unmeasured, "exposed_pop"] = np.nan
 
 
 def main() -> int:
@@ -770,6 +779,7 @@ def main() -> int:
         f"{[int(f['return_period'].iloc[0]) for f in frames]}"
     )
     table = pd.concat(frames, ignore_index=True)
+    _blank_unmeasured(table)
 
     # Joined once onto the finished table rather than inside the return-period
     # loop: these are properties of the PEOPLE in a region and do not move with

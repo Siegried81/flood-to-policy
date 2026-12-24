@@ -135,3 +135,25 @@ def test_tiles_cover_region():
     cover = shapely.union_all([shapely.box(w, s, e, n) for s, w, n, e in t])
     assert cover.contains(region.buffer(-1e-9))
     assert all(n - s <= osm.TILE_DEG + 1e-9 and e - w <= osm.TILE_DEG + 1e-9 for s, w, n, e in t)
+
+
+def test_a_retry_after_date_falls_back_to_the_backoff(monkeypatch):
+    """HTTP lets a server send a date there instead of seconds; that must not stop the download."""
+    import io
+    import urllib.error
+
+    waits, answers = [], [
+        urllib.error.HTTPError("u", 429, "busy", {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, None),
+        io.BytesIO(b'{"elements": []}'),
+    ]
+
+    def reply(*_, **__):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(osm.urllib.request, "urlopen", reply)
+    monkeypatch.setattr(osm.time, "sleep", waits.append)
+    assert osm.overpass("q", log=lambda *_: None)[0] == {"elements": []}
+    assert waits == [10]

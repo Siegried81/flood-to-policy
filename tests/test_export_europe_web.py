@@ -157,15 +157,10 @@ def test_local_client_asks_the_api_for_the_2021_story_first():
     assert "if (!STATIC_BUILD)" in body
 
 
-def test_context_keeps_only_the_columns_the_panel_draws(exported):
-    row = json.loads((exported / "context.json").read_text(encoding="utf-8"))["rows"][0]
-    assert "change_pct_ensemble_member_07_2041_2070" not in row
-    assert "natura_share_rp100" not in row
-    for kept in ("nuts_id", "change_pct_ensemble_median_2041_2070",
-                 "ensemble_robust_on_sign_2041_2070", "ensemble_size_uncertain_2041_2070",
-                 "built_share_exposed_rp100", "exposed_built_m2_rp100", "built_total_m2",
-                 "apsfr_share", "shared_basins", "basin_countries_max"):
-        assert kept in row, kept
+def test_the_context_file_is_the_api_answer(exported):
+    """The API cuts the columns; the export adds no second rule of its own."""
+    rows = json.loads((exported / "context.json").read_text(encoding="utf-8"))["rows"]
+    assert rows == [CONTEXT_ROW]
 
 
 def test_every_indicator_subset_is_ranked_at_the_panel_defaults(exported):

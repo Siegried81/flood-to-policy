@@ -1312,31 +1312,6 @@ geodata:
     caveat: Query Overpass through osmnx. Never scrape openstreetmap.org.
     verified: null
 
-  - id: gdelt_flood_coverage
-    url: https://api.gdeltproject.org/api/v2/doc/doc
-    access: api
-    purpose: >
-      Reported flood coverage per place, used ONLY to probe the hazard model's
-      blind spots (river flooding only, basins > 150 km2). See src/events.py.
-    caveat: >
-      NOT EVIDENCE. Coverage is not incidence: it is biased by media attention,
-      country, language and population. It belongs in the limitations section,
-      never in a ranking or a headline figure.
-      No key needed, but one request per 5 seconds and the rate limiting is
-      per-IP and sustained - measured returning HTTP 429 for over a minute of
-      silence after being tripped. Run it days ahead and demo from
-      data/processed/events_cache.json. Never call it live.
-    verified: null
-
-  - id: newsapi_recency
-    url: https://newsapi.org/v2/everything
-    access: api
-    purpose: Recency top-up for the same blind-spot check, when NEWSAPI_KEY is set.
-    caveat: >
-      Free tier reaches back about a month and is English-biased - a supplement,
-      not a backbone. Degrades to unavailable without a key rather than to zero.
-    verified: null
-
 
   # The photographic basemap under the July 2021 maps (tool, Space, brief Figure 1).
   - id: esri_world_imagery

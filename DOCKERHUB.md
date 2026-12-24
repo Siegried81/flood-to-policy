@@ -12,10 +12,10 @@ July 2021 floods in Belgium, Germany and the Netherlands read against the Europe
 flood hazard map, exposure per NUTS3 region, and a policy brief drafted with an LLM and
 signed by a human.
 
-The image holds the code, the built React UI and the four small data files committed to
+The image holds the code, the built React UI with Team 9's map, and the four small data files committed to
 the repository (the two frozen tables, the July 2021 story and their licence notice):
 enough to see the project with nothing cloned and nothing mounted. Rebuilding the tables
-needs the full `data/` folder. It does not contain the test suite or Team 9's map.
+needs the full `data/` folder. It does not contain the test suite.
 
 ## Use
 

@@ -18,8 +18,6 @@ Two things it deliberately does NOT do:
   number found in no passage and not in the table, and every claim sentence
   with no citation. Approval is a separate call that a human triggers, only that
   call writes to the brief, and it re-runs the checks on the text it is given.
-  The draft route calls `rag.complete` directly; the LangGraph pipeline in
-  `src/workflow.py`, with its `interrupt` gate, is not on this path.
 - **It does not fetch map tiles.** The choropleth is served as GeoJSON and drawn
   as SVG in the browser. No tile provider, no API key, nothing to fail on a
   hackathon network, and the map still works with the Wi-Fi unplugged.
@@ -46,8 +44,11 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -125,9 +126,16 @@ app.add_middleware(
     CORSMiddleware, allow_origins=DEV_ORIGINS, allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Approve-Token"],
 )
-# /api/context is 12.6 MB of JSON, 1.6 MB compressed. Level 5: level 9 takes twice as
-# long to save another 3 %.
+# The region tables are megabytes of JSON that compress well. Level 5: level 9 takes
+# twice as long to save another 3 %.
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
+
+
+@app.exception_handler(RequestValidationError)
+def _invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's 422 without the rejected `input`, which may be a NaN that JSON cannot carry."""
+    detail = [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(detail)})
 
 
 def _table() -> pd.DataFrame:
@@ -534,6 +542,17 @@ def climate_periods(df: pd.DataFrame) -> list[dict]:
     return sorted(periods, key=lambda entry: entry["period"])
 
 
+#: Context columns the React Context tab reads (`ContextPanel.jsx`), as patterns so a
+#: new climate period or built-up return period is served without editing this.
+CONTEXT_KEEP = re.compile(
+    r"(nuts_id|lau_id"
+    r"|change_pct_ensemble_(median|min|max)_.+"
+    r"|ensemble_(robust_on_sign|agrees_on_sign|size_uncertain)_.+"
+    r"|built_share_exposed_rp\d+|exposed_built_m2_rp\d+|built_total_m2"
+    r"|apsfr_.+|shared_.+|basin_countries_max)"
+)
+
+
 @app.get("/api/context")
 def context() -> dict:
     """Per-region context: future climate, exposed built-up surface, shared basins.
@@ -544,11 +563,13 @@ def context() -> dict:
 
     The climate block is the only forward-looking layer in the kit and the one a
     reader will over-read, so `climate_periods` travels with every response
-    instead of being something a caller has to think to ask for.
+    instead of being something a caller has to think to ask for. The rows hold
+    only the columns the page draws (`CONTEXT_KEEP`); the parquet has them all.
     """
     df = with_size_uncertain(_context())
     key = _region_key(df)
-    records = json.loads(df.to_json(orient="records"))  # NaN -> null, which JSON can carry
+    shown = df[[c for c in df.columns if CONTEXT_KEEP.fullmatch(c)]]
+    records = json.loads(shown.to_json(orient="records"))  # NaN -> null, which JSON can carry
     # The built-up figures are measured at ONE return period, which the column
     # names it in. Serving the number without the period invites it to be read
     # against a different scenario's exposure count.
@@ -648,7 +669,7 @@ def vulnerability(req: VulnerabilityRequest) -> dict:
 
 
 @app.get("/api/search")
-def search(q: str = Query(max_length=2000),
+def search(q: str = Query(min_length=1, max_length=2000),
            k: int = Query(default=5, ge=1, le=rag.MAX_PASSAGES)) -> dict:
     """Retrieve supporting passages, or report the refusal.
 
@@ -751,9 +772,6 @@ def draft(req: DraftRequest) -> dict:
                                 "column, so it cannot be limited to the EU-27.")
         df = df[df["country"].isin(EU27)]
     key = _region_key(df)
-    regions = f"{df[key].nunique()} {'EU-27 ' if req.eu_only else ''}regions"
-    # Without a population there is no share, so the rows keep file order and the
-    # note below must not claim a ranking it did not make.
     ranked = {"exposed_pop", "total_pop"} <= set(df.columns)
     if ranked:
         df = nlquery.with_share(df).sort_values("exposed_share", ascending=False)
@@ -765,14 +783,7 @@ def draft(req: DraftRequest) -> dict:
     # Then cut to the provider's per-minute budget, which `rag` owns: past it
     # Groq answers 413 and every draft falls to the small local model.
     fenced = rag.fence(passages)
-    note = (
-        (f"TABLE NOTE: the most exposed of {regions}" if ranked
-         else f"TABLE NOTE: rows from {regions}, in file order")
-        + (f" at the 1-in-{period} year return period" if period else "")
-        + (", ranked by the share of their own population exposed" if ranked else "")
-        + ". This is an extract, not the whole table: do not state a European total "
-        "or a count of regions from it."
-    )
+    note = rag.table_note(df[key].nunique(), period, ranked=ranked, eu_only=req.eu_only)
     head = f"QUESTION: {req.question}\n\n{note}\nTABLE:\n"
     df = rag.fit_prompt_table(df.head(req.rows), head, fenced)
     table = to_toon(df, "exposure")
@@ -799,10 +810,9 @@ def draft(req: DraftRequest) -> dict:
             detail="The model returned an empty completion. Nothing was drafted, so "
                    "there is nothing to verify: retry, or check the provider.",
         ) from exc
-    except Exception as exc:
-        # 502, not 500: the failure is upstream, and the status code is the only
-        # thing telling the client it is the model that is unreachable rather
-        # than this service that is broken.
+    except _provider_errors() as exc:
+        # 502, not 500: the failure is upstream. Anything else is a bug here and
+        # stays a 500 (see `_provider_errors`).
         raise HTTPException(status_code=502, detail=_upstream_failure(exc)) from exc
 
     reference = f"{note}\n{table}"

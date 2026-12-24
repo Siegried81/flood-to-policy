@@ -24,7 +24,7 @@ JavaScript challenge page under status 200 - measured against
 `fetch._why_not_a_document` is reused rather than re-implemented: there is one
 definition in this repo of "this response is not the thing I asked for".
 
-**Never call it live in front of a jury.** Same rule as the rasters and GDELT:
+**Never call it live in front of a jury.** Same rule as the rasters:
 every answer is cached under `data/processed/rdh_cache/`, and a cached answer is
 served without touching the network. Fill the cache the day before. Each
 answer's fetch date, URL and parameters go to `rdh_cache/_meta/`, so a cached

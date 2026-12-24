@@ -32,6 +32,11 @@ x-app-common: &app-common
 services:
   app:
     <<: *app-common
+    volumes:
+      - ./data:/app/data
+      # Here only: the AI log tab writes docs/ai_usage_log.md. On a Linux host, uid 10001
+      # needs write access to docs/ (as to data/), or the tab says the entry was not logged.
+      - ./docs:/app/docs
     ports:
       - "127.0.0.1:8501:8501"  # local only: it spends the model key and writes the brief
     restart: unless-stopped

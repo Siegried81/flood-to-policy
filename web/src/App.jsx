@@ -37,7 +37,7 @@ export default function App() {
         <div>
           <h1>Warn before the water, shelter where people have none</h1>
           <p className="caption">
-            July 2021 floods in the Liege, Limburg and Aachen border area, in European context · Team 9
+            July 2021 floods in the Liège, Limburg and Aachen border area, in European context · Team 9
             {hosted && (
               <span className="chip demo-chip" title="Language-model and write features are off">
                 {STATIC_BUILD ? "static demo" : "hosted demo"}

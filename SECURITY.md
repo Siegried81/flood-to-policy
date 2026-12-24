@@ -32,7 +32,7 @@ same way, and it will be revoked rather than merely deleted.
 
 - The kit runs offline on public data (JRC, Eurostat, EEA, Copernicus); it
   stores no personal data.
-- Keys it may read: `ANTHROPIC_API_KEY`, `GROQ_API_KEY` (and `GROQ_API_KEY_2`), `LANGSMITH_API_KEY`, `NEWSAPI_KEY`, `RDH_BEARER_TOKEN`,
+- Keys it may read: `ANTHROPIC_API_KEY`, `GROQ_API_KEY` (and `GROQ_API_KEY_2`), `RDH_BEARER_TOKEN`,
   `CDSAPI_KEY`, `EWDS_API_KEY` and the `FLOOD_APPROVE_TOKEN` shared secret.
   None is needed to run the demo offline.
 - Run the API container with its port on loopback (`-p 127.0.0.1:8001:8001`,

@@ -57,9 +57,10 @@ def append_row(path: Path, row: str) -> None:
     pipe characters in it rather than as a row of the log.
 
     The log is kept out of the repository, so a fresh clone has none: the first
-    entry creates it with the form's header instead of failing on a missing file.
+    entry creates it with the form's header instead of failing on a missing or
+    empty file.
     """
-    if not path.exists():
+    if not path.exists() or not path.stat().st_size:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# AI usage log\n\n" + table_row(LOG_COLUMNS)
                         + "|" + "---|" * len(LOG_COLUMNS) + "\n", encoding="utf-8")

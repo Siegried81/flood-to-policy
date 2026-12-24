@@ -2,7 +2,7 @@
 
 The grid is the seven requirements of the EU High-Level Expert Group's Ethics Guidelines
 for Trustworthy AI (the framework FARI's manifesto commits to). What the kit does under
-each, and what it checks, is below; the pipeline is in [workflow.md](workflow.md).
+each, and what it checks, is below; the drafting path is in [workflow.md](workflow.md).
 
 | Requirement | What the kit does |
 |---|---|
@@ -26,17 +26,12 @@ each, and what it checks, is below; the pipeline is in [workflow.md](workflow.md
 - A missing number stays missing: `src/rdh.py` raises when it has no token, because
   "we did not look" and "we looked and found nothing" are different statements.
 
-## Tracing and the usage log
+## The usage log
 
-With `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`, every node of the graph in
-`src/workflow.py` is traced (prompt, output, latency, tokens); `src.workflow.tracing_status()`
-reports whether it is really on. The live UIs do not run that graph: `POST /api/draft` and
-the Streamlit draft tab call the model directly, and their human gate is the approve
-action, which re-runs the offline checks on the approved text and writes the verdict next
-to it in `data/processed/approved.md`. Traces leave the machine for LangChain's servers,
-which is acceptable only because the corpus and tables are public.
+The human gate in both UIs is the approve action, which re-runs the offline checks on the
+approved text and writes the verdict next to it in `data/processed/approved.md`.
 
-The trace records what the machine did; the usage log (`docs/ai_usage_log.md`, written
+The usage log (`docs/ai_usage_log.md`, written
 by the Streamlit "AI log" tab on a local run, refused with `HOSTED=1`, and kept out of git, see
 `src/usage_log.py`) records what a
 human checked and rejected, which no tool produces. Keep a rejection in it:
