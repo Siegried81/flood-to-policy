@@ -15,14 +15,16 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 **Only the latest map is kept** (about 37 MB), at `web/public/team9/flood_map.html` in
-Git LFS: run `git lfs pull` after cloning, and replace that file when you rebuild.
-`cache/` and `shelter_candidates.geojson` are gitignored. The Streamlit tab says so when
-the file is missing or still an LFS pointer. Its inputs (EMS, OBAT, GHS-POP, EFAS)
-are several GB and are fetched by `--refresh`; they are not vendored. Upstream:
-`github.com/YkSalma/fari-hackathon-2026` (branch `demo-scenarios`). Method of the asset
-scores: [PRIORITY_SCORING_METHODOLOGY.md](PRIORITY_SCORING_METHODOLOGY.md); data gaps:
-[DATA_QUALITY_REPORT.md](DATA_QUALITY_REPORT.md); how this folder fits the repository:
-[INTEGRATION.md](INTEGRATION.md).
+Git LFS: run `git lfs pull` after cloning, and replace that file when you rebuild. The
+Streamlit tab says so when the file is missing or still an LFS pointer. The inputs (EMS,
+OBAT, GHS-POP, EFAS) are several GB, fetched by `--refresh` and not vendored. `cache/` and
+`shelter_candidates.geojson` are gitignored; `priority_ranking.csv`, `shelter_candidates.csv`
+and `evidence/register.json` are versioned.
+
+Upstream: `github.com/YkSalma/fari-hackathon-2026` (branch `demo-scenarios`). Method of the
+asset scores: [PRIORITY_SCORING_METHODOLOGY.md](PRIORITY_SCORING_METHODOLOGY.md); data gaps:
+[DATA_QUALITY_REPORT.md](DATA_QUALITY_REPORT.md). The browser tests skip without a built map
+and playwright, and the allocation check needs scipy (`requirements-test.txt`).
 
 ## Layers
 

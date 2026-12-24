@@ -457,15 +457,6 @@ def river_fields(years, cache_dir=None, *, min_mean_discharge: float = MIN_MEAN_
     return years, fields, lat[rows], lon[cols]
 
 
-def river_stack(years, cache_dir=None, *, min_mean_discharge: float = MIN_MEAN_DISCHARGE):
-    """The annual maxima of the river cells, `(n_years, n_cells)`, and where they are.
-
-    The annual-maximum slice of `river_fields`, kept for callers that need only it.
-    """
-    years, fields, lat, lon = river_fields(years, cache_dir, min_mean_discharge=min_mean_discharge)
-    return years, fields["annual_max"], lat, lon
-
-
 def sen_slope(stack: np.ndarray, years) -> np.ndarray:
     """Per column of `stack`, the median of every pairwise slope (Sen, 1968).
 

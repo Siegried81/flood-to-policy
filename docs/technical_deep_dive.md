@@ -1,6 +1,6 @@
 # Technical deep dive
 
-How it works and why. Commands live in the [README](../README.md); the dated record of
+How it works and why. Commands and the repository layout live in the [README](../README.md); the dated record of
 changes to what a figure means is [decisions.md](decisions.md). Figures here are measured on the
 frozen tables: re-derive them rather than quoting this page.
 
@@ -138,25 +138,10 @@ demo needs the network. Doc figures are held to the code by
 
 | Fact | Where it comes from |
 |---|---|
-| <!-- numbers:tests_collected -->1,324<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
+| <!-- numbers:tests_collected -->1,338<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
 | <!-- numbers:sources_declared -->93<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->43<!-- /numbers --> licensed | `config/sources.yaml` entries |
 
-## 8. Repository layout
-
-| Path | Holds |
-|---|---|
-| `src/` | exposure, vulnerability, validation, climate, basins, rag, workflow, policy tool |
-| `scripts/` | `build_*` (frozen tables), `fetch_*`, `export_*` (BI, web), `event_2021*.py`, `check_offline_readiness.py`, `docs_numbers.py` |
-| `api/` | `main.py` (FastAPI), `mcp_server.py` |
-| `app/` | Streamlit app |
-| `web/` | React + Vite UI; `npm run build` copies `data/processed/event_2021_web.json` into `public/` |
-| `team9/` | Team 9's map tool (source of `web/public/team9/flood_map.html`, kept in Git LFS) |
-| `bi/` | Power BI project (PBIR); `bi/data/` is regenerated |
-| `config/` | `sources.yaml`, `legislation.yaml`, `international_basins.yaml` |
-| `tests/` | offline pytest suite |
-| `k8s/`, `.devcontainer/`, `docker-compose*.yml` | deployment and dev environments |
-
-## 9. Running it
+## 8. Running it
 
 - **Why Docker on Windows**: an application-control policy (Smart App Control) can
   block the native DLLs of rasterio, pyogrio, rasterstats and tiktoken, on some days and
@@ -187,7 +172,7 @@ demo needs the network. Doc figures are held to the code by
   -d '{"spec": {"columns": ["region","exposed_share"], "return_period": 100, "limit": 5}}'`
   needs no model; a `question` field costs one model call that writes the spec.
 
-## 10. What each figure means
+## 9. What each figure means
 
 The dated reasons are in [decisions.md](decisions.md); the limits are in
 [limitations.md](limitations.md).

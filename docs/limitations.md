@@ -89,9 +89,9 @@ changes to what a figure means in [decisions.md](decisions.md).
   reported without its sensitivity ([`src/vulnerability.py`](../src/vulnerability.py)
   module docstring).
 - **The sensitivity test moves the weights, nothing else.** The top ten hold up to a
-  ±20 % change in weights (9 of 10 stay at RP100), but not to a change of scaling or of
-  indicators: with percentile ranks instead of min-max only 1 of 10 stays, and dropping
-  one indicator keeps 4 to 6. Under min-max, `exposed_pop` (median about 8,800, maximum
+  ±20 % change in one weight (9 of 10 stay at RP100; 6 in the worst case when all three
+  move at once), but not to a change of scaling or of indicators: with percentile ranks
+  instead of min-max only 1 of 10 stays, and dropping one indicator keeps 3 to 7. Under min-max, `exposed_pop` (median about 8,800, maximum
   610,216) barely moves the score, so a region with 15 exposed people can rank in the
   top ten. Read a "robust" label as "robust to the weights".
 - **Rows scored on fewer indicators rank beside complete ones.** The index averages

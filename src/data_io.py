@@ -54,20 +54,3 @@ def load_vector(path: str | Path, crs: str = WORKING_CRS) -> gpd.GeoDataFrame:
 def to_web(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """Convert to EPSG:4326 for folium/leaflet, as the last step before display."""
     return gdf.to_crs(WEB_CRS)
-
-
-def check_alignment(gdf: gpd.GeoDataFrame, raster_crs: str) -> None:
-    """Fail loudly when polygons and a raster disagree about where they are.
-
-    Call this before any zonal statistic. `rasterstats` will happily return zeros
-    for every polygon if the two are in different CRSs - a result that looks like
-    "nobody is exposed" rather than like an error.
-    """
-    if gdf.crs is None:
-        raise ValueError("The polygons have no CRS.")
-    if str(gdf.crs).upper() != str(raster_crs).upper():
-        raise ValueError(
-            f"Polygons are in {gdf.crs} but the raster is in {raster_crs}. "
-            "Reproject the polygons to the raster, not the other way round: "
-            "reprojecting a raster of counts moves people between cells."
-        )

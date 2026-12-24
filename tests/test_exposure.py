@@ -617,3 +617,45 @@ def test_the_frozen_tables_never_report_a_zero_nobody_measured():
     footprint = [c for c in context.columns if c.startswith(FOOTPRINT_COLUMN_PREFIXES)]
     assert footprint, "the footprint prefixes match no context column"
     assert context.loc[context["nuts_id"].isin(unmeasured), footprint].isna().all().all()
+
+
+def test_a_parked_period_names_the_inputs_changed_since_it_was_built(tmp_path) -> None:
+    """Reusing a part built from an older raster is otherwise silent."""
+    import os
+
+    from scripts.build_exposure import _newer_inputs
+
+    old, part, new = (tmp_path / name for name in ("old.tif", "part.parquet", "new.tif"))
+    for age, path in enumerate((old, part, new)):
+        path.touch()
+        os.utime(path, (1000 + age, 1000 + age))
+    assert _newer_inputs(part, [old, new, tmp_path / "absent.tif"]) == ["new.tif"]
+
+
+def test_a_build_that_reuses_a_parked_period_warns_and_still_writes(tmp_path, monkeypatch, capsys) -> None:
+    """Through `main`, because `hazard_paths` gives strings and the helper wants paths."""
+    import os
+    import sys
+
+    import pandas as pd
+
+    from scripts import build_exposure as build
+
+    raster, out = tmp_path / "Europe_RP100_filled_depth.tif", tmp_path / "exposure.parquet"
+    raster.touch()
+    admin = pd.DataFrame({"nuts_id": ["BE100"], "region": ["Brussels"], "country": ["BE"]})
+    for name, value in {
+        "ROOT": tmp_path, "PARTS": tmp_path, "OUT": out, "hazard_paths": lambda: {100: str(raster)},
+        "boundaries": lambda: admin, "population_path": lambda: "unused",
+        "total_population": lambda *_: pd.Series([1.0]),
+    }.items():
+        monkeypatch.setattr(build, name, value)
+    part = build._part_path(100, mode="fraction", min_depth_m=build.DEFAULT_MIN_DEPTH_M,
+                            masks=[build.PERMANENT_WATER, build.SPURIOUS_AREAS])
+    admin.assign(return_period=100, hazard_coverage=1.0, exposed_pop=2.0).to_parquet(part)
+    os.utime(part, (1000, 1000))
+    monkeypatch.setattr(sys, "argv", ["build_exposure.py", "--no-indicators"])
+
+    assert build.main() == 0
+    assert "Europe_RP100_filled_depth.tif" in capsys.readouterr().out.split("WARNING:")[1]
+    assert pd.read_parquet(out)["exposed_pop"].tolist() == [2.0]

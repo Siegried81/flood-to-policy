@@ -64,6 +64,15 @@ def test_chunks_end_on_sentence_boundaries():
     assert all(p.text.rstrip().endswith(".") for p in passages)
 
 
+def test_a_sentence_longer_than_a_passage_is_cut_between_words():
+    """A PDF table has no full stop. Kept whole it can pass the length limit of
+    `/api/approve`, which then refuses a valid draft."""
+    words = [f"cell{i}" for i in range(2_000)]
+    passages = rag.chunk("A short one. " + " ".join(words) + ". The end.", "table.pdf")
+    assert max(len(p.text) for p in passages) <= rag.TARGET_CHARS
+    assert " ".join(p.text for p in passages) == "A short one. " + " ".join(words) + ". The end."
+
+
 def test_invalid_citations_catches_an_invented_source():
     assert rag.invalid_citations("Claim one [S1]. Claim two [S9].", n_sources=3) == [9]
     assert rag.invalid_citations("All fine [S1][S3].", n_sources=3) == []

@@ -200,13 +200,12 @@ def test_an_absent_table_still_explains_how_to_build_one():
 
 
 def test_an_absent_table_names_the_script_and_why_it_is_missing():
-    """The warning named `exposure_by_return_period`, a library call. The frozen
+    """The warning has to name something the reader can run. The frozen
     table is committed, so the machine that hits this is an old checkout or a
     container without the bind mount: say so, then name the script."""
     texts = _texts(_run(None))
     assert "scripts/build_exposure.py" in texts
     assert "git pull" in texts and "./data" in texts
-    assert "exposure_by_return_period" not in texts
 
 
 def test_the_july_2021_tab_mirrors_the_space_story():
@@ -1624,3 +1623,30 @@ def test_a_missing_corpus_is_an_error_not_a_traceback(monkeypatch):
     assert app_test.exception == []
     assert any("No policy corpus" in e.value for e in app_test.error)
     assert "prompt" not in seen
+
+
+@pytest.mark.parametrize("route", ["Run this spec", "Ask"])
+def test_the_ask_tab_answers_for_the_countries_on_screen(monkeypatch, route):
+    """With EU-27 selected no Turkish or Serbian region may appear in an answer.
+    "All" keeps every country."""
+    from tests.test_api import _two_scope_table
+    spec = ('{"columns": ["exposed_pop"], "sort": {"column": "exposed_pop", '
+            '"descending": true}, "limit": 1}')
+    monkeypatch.setattr(rag, "complete_with_provider",
+                        lambda prompt, system: rag.Completion(spec, "groq"))
+
+    def top(app_test):
+        label, boxes = (("Question about the table", app_test.text_input) if route == "Ask"
+                        else ("Query spec (JSON)", app_test.text_area))
+        box = next(b for b in boxes if b.label == label)
+        box.set_value("Most exposed region?" if route == "Ask" else spec).run()
+        next(b for b in app_test.button if b.label == route).click().run()
+        assert app_test.exception == [], app_test.exception
+        return list(app_test.dataframe[-2].value["nuts_id"])
+
+    with _frozen(_two_scope_table()):
+        app_test = AppTest.from_file(str(APP), default_timeout=60).run()
+        assert top(app_test) == ["BE31"]
+        countries = next(r for r in app_test.radio if r.label == "Countries")
+        countries.set_value(countries.options[1]).run()
+        assert top(app_test) == ["RS110"]

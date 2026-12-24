@@ -1,7 +1,7 @@
 """Intent-based MCP tools over the flood kit, answered in flat TOON.
 
-Why three tools and not one per route. `api/main.py` has eleven routes, and an
-agent handed eleven endpoint-shaped tools has to chain them (`/exposure` then
+Why three tools and not one per route. `api/main.py` has fourteen routes, and an
+agent handed fourteen endpoint-shaped tools has to chain them (`/exposure` then
 `/context` then `/search`), receives raw JSON and GeoJSON at every hop, and can
 pick the wrong one - including `/approve`, which writes to the brief. The tools
 below are shaped around what a policy analyst ASKS, not around the tables:
@@ -28,8 +28,6 @@ this server cannot disagree with the Streamlit app or the React UI on a number.
 
 Run (stdio, for Claude Desktop / Claude Code / any MCP client):
     python -m api.mcp_server
-Run over HTTP (e.g. on Render):
-    python -m api.mcp_server streamable-http
 """
 
 from __future__ import annotations
@@ -247,6 +245,4 @@ def build_server():
 
 
 if __name__ == "__main__":
-    # stdio by default (what desktop clients launch); pass "streamable-http" to serve
-    # over the network, e.g. on Render.
-    build_server().run(sys.argv[1] if len(sys.argv) > 1 else "stdio")
+    build_server().run("stdio")

@@ -28,6 +28,8 @@ from __future__ import annotations
 import math
 import os
 import re
+import textwrap
+import threading
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
@@ -54,6 +56,7 @@ MIN_TERM_COVERAGE = 0.4
 SCORE_THRESHOLD = 1.5
 # Passages are sentence-aligned rather than cut at a fixed character count, so a
 # citation points at a complete statement a reader can check.
+# Only a sentence longer than this is cut, between words.
 TARGET_CHARS = 900
 # Upper bound on passages per search, shared by the API and the MCP server: a
 # caller cannot ask for the whole corpus and blow the prompt budget.
@@ -113,9 +116,16 @@ def chunk(text: str, source: str) -> list[Passage]:
 
     Sentence-aligned rather than fixed-width because a citation that lands
     mid-sentence cannot be checked by a reader, and "cite or refuse" is only worth
-    anything if the citation is checkable.
+    anything if the citation is checkable. A "sentence" longer than a passage (a
+    PDF table, an annex list) is cut between words: whole, it could reach 17,000
+    characters, which crowds the table out of the prompt and which
+    `/api/approve` refuses.
     """
-    sentences = _SENTENCE_END.split(" ".join(text.split()))
+    sentences = [
+        piece
+        for sentence in _SENTENCE_END.split(" ".join(text.split()))
+        for piece in textwrap.wrap(sentence, TARGET_CHARS, break_on_hyphens=False)
+    ]
     passages, buffer = [], ""
     for sentence in sentences:
         if buffer and len(buffer) + len(sentence) > TARGET_CHARS:
@@ -178,6 +188,9 @@ class Index:
 
 
 _INDEX: Index | None = None
+#: Held while the index is built, so a search arriving during the API's warm-up
+#: waits for that build instead of reading every PDF a second time.
+_INDEX_LOCK = threading.Lock()
 
 
 class CorpusUnavailable(RuntimeError):
@@ -200,21 +213,29 @@ def load_index(corpus_dir: Path | None = None) -> Index:
     global _INDEX
     if _INDEX is not None:
         return _INDEX
-    folders = [corpus_dir] if corpus_dir else [DATA / "raw" / "scrape", DATA / "raw" / "download"]
-    passages: list[Passage] = []
-    for folder in folders:
-        for path in sorted(folder.glob("*")) if folder.is_dir() else []:
-            text = _read(path)
-            if text:
-                passages.extend(chunk(text, path.name))
-    if not passages:
-        searched = ", ".join(str(f) for f in folders)
-        raise CorpusUnavailable(
-            f"No policy corpus could be loaded (searched: {searched}). Fetch it with "
-            "`python -m src.fetch`; this is a missing corpus, not a question the corpus is silent on."
-        )
-    _INDEX = Index(passages)
+    with _INDEX_LOCK:
+        if _INDEX is not None:
+            return _INDEX
+        folders = [corpus_dir] if corpus_dir else [DATA / "raw" / "scrape", DATA / "raw" / "download"]
+        passages: list[Passage] = []
+        for folder in folders:
+            for path in sorted(folder.glob("*")) if folder.is_dir() else []:
+                text = _read(path)
+                if text:
+                    passages.extend(chunk(text, path.name))
+        if not passages:
+            searched = ", ".join(str(f) for f in folders)
+            raise CorpusUnavailable(
+                f"No policy corpus could be loaded (searched: {searched}). Fetch it with "
+                "`python -m src.fetch`; this is a missing corpus, not a question the corpus is silent on."
+            )
+        _INDEX = Index(passages)
     return _INDEX
+
+
+def index_loading() -> bool:
+    """True while another thread builds the index, so a page need not wait for it."""
+    return _INDEX is None and _INDEX_LOCK.locked()
 
 
 def _read(path: Path) -> str:

@@ -49,3 +49,25 @@ def test_a_flag_on_its_own_line_is_not_part_of_the_command():
     `gh run list` by a missing backslash."""
     args = _gh_run_list("n=$(gh run list --status success\n  --event push --branch main)")
     assert "--event" not in args
+
+
+def test_the_sha_tag_names_the_commit_that_was_built():
+    """`type=sha` reads github.sha. Under workflow_run that is main's latest
+    commit, which may be newer than the tested commit the job checks out."""
+    steps = yaml.safe_load((WORKFLOWS / "publish.yml").read_text(encoding="utf-8"))["jobs"]["publish"]["steps"]
+    ids = [s.get("id") for s in steps]
+    checkout = next(i for i, s in enumerate(steps) if "checkout" in s.get("uses", ""))
+    assert checkout < ids.index("commit") < ids.index("meta")
+    assert "git rev-parse --short=7 HEAD" in steps[ids.index("commit")]["run"]
+    meta = steps[ids.index("meta")]["with"]
+    assert "revision=${{ steps.commit.outputs.full }}" in meta["labels"]
+    tags = meta["tags"]
+    assert "sha-${{ steps.commit.outputs.short }}" in tags and "type=sha" not in tags
+
+
+def test_a_red_tests_run_does_not_cancel_a_running_publish() -> None:
+    """Every `tests` run on main starts this workflow, even one that will publish nothing."""
+    workflow = yaml.safe_load((WORKFLOWS / "publish.yml").read_text(encoding="utf-8"))
+    rule = workflow["concurrency"]["cancel-in-progress"]
+    assert "workflow_run.conclusion == 'success'" in rule
+    assert "workflow_run.event == 'push'" in rule

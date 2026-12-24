@@ -36,7 +36,7 @@ are in [`data/processed/DATA_NOTICE.md`](../data/processed/DATA_NOTICE.md).
 | **HANZE v3.0.1** (Zenodo) | flood impacts 1870-2025 | traces a loss to a named event; NUTS 2024 vintage; deflate and convert currency before comparing |
 | **EEA WISE river basin districts** | cross-border basins | REST service, 196 districts, no bulk file, answers HTTP 500 to some pages; a district is a national portion, so grouping uses `config/international_basins.yaml` |
 | **EEA Floods Directive APSFR** | what Member States declared (Art. 5) | cached as GeoParquet; 2010 and 2018 cycles must not be overlaid; Ireland and Lithuania absent from 2018 |
-| **Natura 2000, CORINE land cover** | environment on flood-prone ground | 1.27 GB GeoPackage; area, not harm; EU-27 only |
+| **Natura 2000, CORINE land cover** | environment on flood-prone ground | 1.36 GB GeoPackage; area, not harm; EU-27 only |
 | **PESETA IV flood protection standards** | residual exposure behind dykes | 500 m, EPSG:3035; nearest neighbour only; unknown means unprotected |
 | **Copernicus CDS hydrology projections** (EURO-CORDEX, E-HYPEgrid, VIC-WUR) | future discharge | one member per request via `scripts/fetch_cds_member.py`; the dataset is unsupported |
 | **C3S ECDE**, **EFAS**, **HERA** | climate indicators, flood thresholds, 1991-2020 discharge | own fetch scripts (`fetch_c3s_ecde.py`, `fetch_efas_july2021.py`, `fetch_hera.py`) |
@@ -47,7 +47,7 @@ are in [`data/processed/DATA_NOTICE.md`](../data/processed/DATA_NOTICE.md).
 ## What the download costs
 
 `python -m src.fetch` expands the entries of `sources.yaml` into one job per file
-(about 7 GiB; the nine return periods alone are about 2.6 GiB) and is idempotent.
+(about 7.7 GiB; the nine return periods alone are about 2.6 GiB) and is idempotent.
 Entries with `access: api` are queried at run time and `access: folder` entries (HERA,
 the organisers' bucket) are read by their own scripts, so `fetch` lands nothing for
 them. Entries point at files, never at a directory listing, which would be stored as

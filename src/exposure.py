@@ -342,39 +342,6 @@ def exposed_population(
     return out
 
 
-def exposure_by_return_period(
-    hazard_paths: dict[int, str],
-    pop_path: str,
-    admin: gpd.GeoDataFrame,
-    **kwargs,
-) -> gpd.GeoDataFrame:
-    """One long table: one row per administrative unit x return period.
-
-    Long rather than wide because every downstream consumer wants it that way -
-    plotting, the LLM prompt (see `toon_io`), and the expected-annual-damage
-    calculation, which needs the probability attached to each row.
-
-    Return-period extents are NESTED in intent: the 100-year flood zone contains
-    the 10-year one. So these rows must never be added together - summing RP10 +
-    RP100 + RP500 triple counts the core floodplain. Report each separately, or
-    integrate over probability with `expected_annual_exposure`. They are not
-    nested cell by cell, though: each JRC raster is its own model run, and a few
-    regions count fewer people at a rarer period. So never assert that the
-    figure only grows with the return period either.
-    """
-    frames = []
-    for return_period, path in sorted(hazard_paths.items()):
-        frame = exposed_population(path, pop_path, admin, **kwargs)
-        frame["return_period"] = return_period
-        # Annual exceedance probability: a 100-year flood has a 1% chance per year.
-        # Carried here so nobody has to remember the inversion downstream.
-        frame["annual_probability"] = 1.0 / return_period
-        frames.append(frame)
-    import pandas as pd
-
-    return gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=admin.crs)
-
-
 # Exposure is closed to zero at annual probability 1.0 when the frequent tail is
 # integrated: ground that floods every single year has been protected, abandoned
 # or built differently, so nobody is left in it. An assumption, not a measurement,

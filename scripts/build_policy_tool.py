@@ -67,7 +67,6 @@ NUTS_EUROPE_TOLERANCE_M = 5000.0
 LOCATOR_WIDTH = 600.0
 LOCATOR_PAD_M = 15_000.0
 LOCATOR_NUTS_TOLERANCE_M = 1000.0
-SCREEN_WIDTHS = (1024, 1280, 1600, 1920)
 CHROME_CANDIDATES = (
     Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
     Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),

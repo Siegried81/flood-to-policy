@@ -95,7 +95,7 @@ EU-27 is about +10 % (2011-2040), +21 % (2041-2070) and +28 % (2071-2100); "robu
 of members agree on the sign (IPCC AR6), with unanimity reported beside it. The 16
 members are 8 independent simulations, so 80 % means about 7 of 8. About 70 EU-27
 regions are in the top decile of exposure share today and robustly rising by 2041-2070: a
-planning list, not a ranking, to be read beside the residual-exposure list (only a few
+planning list, not a ranking, to be read beside the residual-exposure list (13
 regions are on both). The observed record (HERA v2, 1991-2020) does not show the rise
 yet; a trend not significant over 30 years is not evidence of no change.
 **Article 14(4)** requires that the likely impact of climate change be taken into account
@@ -181,7 +181,5 @@ proposal, not adopted.
   Article 6(3) class it is read in: the Article puts a number on the medium class only
   (likely return period of 100 years or more); calling RP10-RP75 "high probability" is
   this kit's reading.
-- The poverty rate carries its unit in its name (`poverty_rate_pct`); an older frozen
-  `exposure.parquet` still says `poverty_rate`, and the API and UIs read both.
 
 More: [limitations.md](limitations.md).

@@ -65,23 +65,23 @@ COLUMNS: dict[str, dict[str, str]] = {
     "nuts_id": {
         "unit": "code",
         "definition": "NUTS3 region code, GISCO NUTS 2024 vintage.",
-        "source": "docs/technical_deep_dive.md#10-what-each-figure-means",
+        "source": "docs/technical_deep_dive.md#9-what-each-figure-means",
     },
     "region": {
         "unit": "text",
         "definition": "Region name as GISCO writes it, in the national language.",
-        "source": "docs/technical_deep_dive.md#10-what-each-figure-means",
+        "source": "docs/technical_deep_dive.md#9-what-each-figure-means",
     },
     "country": {
         "unit": "code",
         "definition": "Two-letter country code as GISCO writes it (EL for Greece). "
                       "The file covers the EU-27, EFTA and candidate countries.",
-        "source": "docs/technical_deep_dive.md#10-what-each-figure-means",
+        "source": "docs/technical_deep_dive.md#9-what-each-figure-means",
     },
     "country_name": {
         "unit": "text",
         "definition": "Country name.",
-        "source": "docs/technical_deep_dive.md#10-what-each-figure-means",
+        "source": "docs/technical_deep_dive.md#9-what-each-figure-means",
     },
     "total_pop": {
         "unit": "persons",

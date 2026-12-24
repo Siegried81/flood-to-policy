@@ -10,17 +10,18 @@ zone, and turn those counts into a policy brief that a person approves before it
 
 **What it found.** In Eschweiler, 91 % of the 1,213 residents the July 2021 water reached
 lived outside the 1-in-100-year flood zone: the town sits on a river smaller than the
-European map covers, so the map never looked there. Across the EU-27, about 25.7 million
+European map covers, so the map never looked there. In the Ahr valley it was 51 %. Across the EU-27, about 25.7 million
 people (5.8 %) live in the undefended 1-in-100-year river flood zone (JRC hazard maps,
 GHS-POP E2025).
 
-**What it asks.** Three changes for the Floods Directive review, none needing a new law:
+**What it asks.** Three changes before the flood risk management plans are reviewed on
+22 December 2027 (Directive 2007/60/EC, Art. 14(3)), none needing a new law:
 make the Article 5 flood-risk declaration comparable across States (DG Environment, R1),
 get Ireland and Lithuania into the published layer and show a missing report as missing
 (EEA, R2), and test Article 8(5) on the Meuse: one State reports what it can't resolve
 with its neighbours, and the Commission has six months to answer (R3).
 
-**Built with.** Python (rasterio, GeoPandas, pandas) over about 7 GiB of open data,
+**Built with.** Python (rasterio, GeoPandas, pandas) over about 7.7 GiB of open data,
 FastAPI, an MCP server for agents, Streamlit and React front ends, LLM drafting with
 offline citation and number checks, Docker, Kubernetes manifests, GitHub Actions and an
 offline pytest suite.
@@ -40,15 +41,7 @@ key is needed for the maps and tables.
 The interactive map is Team 9's work ([`team9/`](team9/), [live](https://warn-before-the-water.surge.sh/team9/));
 a [3D view of the Meuse at Liège](https://warn-before-the-water.surge.sh/vesdre_3d.html) is built by `scripts/build_vesdre_3d.py`.
 
-## Key figures
-
-| | |
-|---|---|
-| **91 %** | of the 1,213 residents the July 2021 water reached in Eschweiler lived outside the European 1-in-100-year flood zone (Ahr valley: 51 %). |
-| **25.7 million** | EU-27 residents live in the undefended 1-in-100-year river flood zone. |
-| **22 Dec 2027** | review deadline for the flood risk management plans (Directive 2007/60/EC, Art. 14(3)). |
-
-### How well the hazard map matched July 2021
+## How well the hazard map matched July 2021
 
 The 1-in-100-year map scored against the first Copernicus EMS flood maps of each country
 (`data/processed/event_2021_countries.parquet`):
@@ -89,12 +82,12 @@ From source (Linux/WSL2; on the Windows venv read `.venv\Scripts\python.exe`):
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/streamlit run app/streamlit_app.py            # no build step
+.venv/bin/streamlit run app/streamlit_app.py --server.address 127.0.0.1   # this machine only
 .venv/bin/uvicorn api.main:app --port 8001              # API
 cd web && npm ci && npm run dev                         # React UI on http://localhost:5190
 ```
 
-Rebuilding the tables needs the raw data (`python -m src.fetch`, about 7 GiB; steps in
+Rebuilding the tables needs the raw data (`python -m src.fetch`, about 7.7 GiB; steps in
 [`docs/technical_deep_dive.md`](docs/technical_deep_dive.md)). `python scripts/check_offline_readiness.py`
 exits 1 if the demo would need the network.
 

@@ -190,7 +190,9 @@ export default function EuropeView({ config }) {
         <h2 className="view-title">Flood exposure across European regions</h2>
         <p className="caption">
           Frozen table · {meta.rows.toLocaleString()} rows · {meta.regions.toLocaleString()}{" "}
-          regions · {meta.corpus_passages.toLocaleString()} corpus passages
+          regions
+          {/* null while the server is still reading the corpus */}
+          {meta.corpus_passages == null ? "" : ` · ${meta.corpus_passages.toLocaleString()} corpus passages`}
           {meta.frozen_at ? ` · table file dated ${meta.frozen_at.slice(0, 10)}` : ""}. Every figure
           on this page and in every draft comes from this one run.
         </p>
@@ -398,6 +400,8 @@ export default function EuropeView({ config }) {
       {!modelsOff && tab === "Draft" && (
         <DraftPanel
           returnPeriod={returnPeriod}
+          // Before the rows load the switch already stands on EU-27, so it counts.
+          euOnly={scope === "EU-27" && (!exposure || hasScope)}
           approveTokenRequired={Boolean(meta?.approve_token_required)}
         />
       )}

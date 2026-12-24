@@ -226,7 +226,8 @@ def test_regions_get_the_median_trend_and_nan_without_river_cells(tmp_path):
 
     cache = tmp_path / "cache"
     _write_cache(cache, years, peaks, means)
-    used, stack, lat, lon = hera.river_stack(years, cache)
+    used, fields, lat, lon = hera.river_fields(years, cache)
+    stack = fields["annual_max"]
     assert used == years and stack.shape == (30, 11)  # 12 river cells minus the gappy one
     admin = _admin_over(*_coords(*shape))
     frame = hera.trends_by_region(admin, lat, lon, stack, used)

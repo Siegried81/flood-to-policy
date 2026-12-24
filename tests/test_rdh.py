@@ -121,6 +121,16 @@ def test_an_empty_page_stops_the_loop(isolated):
     assert get.call_count == 2
 
 
+@pytest.mark.parametrize("body", [{"code": "InternalError"}, ["not", "a", "collection"]])
+def test_an_error_message_under_http_200_is_not_zero_rows(isolated, body):
+    """Cached as an empty answer, it would read as a zero loss for good."""
+    with patch.object(R.requests, "get",
+                      return_value=_Response(body, content=json.dumps(body).encode())):
+        with pytest.raises(R.RdhUnavailable, match="features"):
+            R.items("losses", token="t")
+    assert not list(R.CACHE_DIR.glob("*.json"))
+
+
 def test_second_call_is_served_from_disk(isolated):
     """Caching is the rule for every remote source in this kit: the demo must not
     depend on a reachable Commission server."""

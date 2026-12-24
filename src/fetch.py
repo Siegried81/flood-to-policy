@@ -719,7 +719,7 @@ def fetch_all(sections: tuple[str, ...] = ("geodata", "policy_corpus", "context"
     """Fetch every declared source, in parallel, and write the provenance manifest.
 
     `api` and `folder` entries are skipped. A query endpoint is called at
-    runtime with parameters (see `jrc_catalogue_search`), and `folder` declares a
+    runtime with parameters (see `src/rdh.py`), and `folder` declares a
     directory for provenance without mirroring it - a GET on one returns the
     directory listing, not a file. Neither is fetched wholesale.
 
@@ -774,58 +774,6 @@ def fetch_all(sections: tuple[str, ...] = ("geodata", "policy_corpus", "context"
     )
     print(f"\n{sum(r.ok for r in results)}/{len(results)} fetched -> {manifest}")
     return results
-
-
-# data.jrc.ec.europa.eu sits behind a WAF that rejects a default User-Agent with
-# an HTML "Request Rejected" page under HTTP 200 - worse than a 403, because a
-# naive client parses it as success. A full browser header set gets through.
-_BROWSER_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "en-US,en;q=0.9",
-    "Accept-Encoding": "gzip, deflate",
-}
-
-
-def jrc_catalogue_search(query: str, limit: int = 15) -> list[dict]:
-    """Find JRC datasets whose title contains `query`, via the SPARQL endpoint.
-
-    SPARQL rather than the REST API, for a reason worth knowing: `/api/2/datasets`
-    has **no free-text search**. It accepts `q`, `search`, `keyword`, `filter` and
-    friends, ignores all of them, and returns the full 4,366-dataset catalogue
-    with HTTP 200. So `?q=flood` looks like it worked and hands you methane-flux
-    datasets. The REST API is still the right call for fetching one dataset by
-    UUID; it is the wrong one for searching.
-
-    Blank nodes are filtered out: `dct:title` also hangs off citation and
-    publication sub-resources, so an unfiltered query returns titles that belong
-    to no dataset.
-    """
-    sparql = f"""
-    PREFIX dct: <http://purl.org/dc/terms/>
-    SELECT ?dataset ?title WHERE {{
-      ?dataset dct:title ?title .
-      FILTER(CONTAINS(LCASE(STR(?title)), "{query.lower()}"))
-      FILTER(isIRI(?dataset))
-    }} ORDER BY ?title LIMIT {limit}
-    """
-    response = requests.get(
-        "https://data.jrc.ec.europa.eu/sparql",
-        params={"query": sparql},
-        headers={**_BROWSER_HEADERS, "Accept": "application/sparql-results+json"},
-        timeout=TIMEOUT_S,
-    )
-    response.raise_for_status()
-    bindings = response.json().get("results", {}).get("bindings", [])
-    return [
-        {"uri": b["dataset"]["value"], "title": b["title"]["value"]}
-        for b in bindings
-        # Dataset PIDs live under data.europa.eu/89h/; anything else is a
-        # sub-resource that happens to carry a title.
-        if "data.europa.eu/89h/" in b["dataset"]["value"]
-    ]
 
 
 if __name__ == "__main__":  # pragma: no cover - a script entry point

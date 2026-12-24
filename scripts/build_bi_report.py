@@ -29,7 +29,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "bi" / "FloodToPolicy.Report"
-DEFINITION = REPORT / "definition"
 THEME_NAME = "FloodToPolicy.json"
 THEME_PATH = REPORT / "StaticResources" / "RegisteredResources" / THEME_NAME
 

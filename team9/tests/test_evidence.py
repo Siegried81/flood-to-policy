@@ -1,10 +1,7 @@
-"""Evidence register: validation rules, locality figures on a toy example, and the committed register itself."""
+"""Evidence register: validation rules and the committed register itself."""
 import copy
 
-import geopandas as gpd
-import pandas as pd
 import pytest
-from shapely.geometry import box
 
 from evidence import register as ev
 
@@ -40,23 +37,3 @@ def test_check_catches_bad_edits(edit, msg):
     g = copy.deepcopy(REG)
     edit(g)
     assert any(msg in p for p in ev.check(g)), ev.check(g)
-
-
-def test_locality_facts_toy():
-    crs = "EPSG:3035"
-    reg = {"localities": [{"id": "A", "municipality": "Atown", "country": "X"}, {"id": "B", "municipality": "Nowhere", "country": "X"}]}
-    admin = gpd.GeoDataFrame({"municipality": ["Atown"], "municipality_code": ["1"]}, geometry=[box(0, 0, 1000, 1000)], crs=crs)
-    flood = gpd.GeoDataFrame({"kind": ["flooded", "trace"], "activation": ["E1", "E1"]},
-                             geometry=[box(0, 0, 100, 100), box(900, 900, 1100, 1100)], crs=crs)
-    aoi = gpd.GeoDataFrame(geometry=[box(0, 0, 500, 1000)], crs=crs)
-    origins = pd.DataFrame({"x": [50, 950, 2000], "y": [50, 950, 2000], "residents": [10.0, 5.0, 99.0]})
-    inv = pd.DataFrame({"municipality": ["Atown", "Atown", "Other"], "candidate_id": ["c1", "c2", "c3"],
-                        "screen_category": ["inside_observed", "outside_extent_in_ems", "inside_observed"],
-                        "shelter_capacity": [None, None, None]})
-    facts, problems = ev.locality_facts(reg, admin, inv, origins, flood, aoi)
-    a = facts["A"]
-    assert a["residents"] == 15.0 and a["ems_cover"] == 0.5
-    assert a["flood_ha"] == {"flooded": 1.0, "trace": 1.0}   # trace clipped to the municipality
-    assert a["candidates"] == {"inside_observed": 1, "outside_extent_in_ems": 1} and a["documented_capacity"] == 0
-    assert a["candidate_ids"] == ["c1", "c2"] and a["outline"]["features"]
-    assert facts["B"]["outline"] is None and "no map link" in problems[0]

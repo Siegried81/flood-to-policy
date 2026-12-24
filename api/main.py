@@ -39,12 +39,15 @@ import os
 import re
 import secrets
 import sys
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -106,11 +109,25 @@ NON_INDICATOR_COLUMNS = frozenset({
     "total_pop",
 })
 
-app = FastAPI(title="Flood exposure API", version="1.0")
+@asynccontextmanager
+async def _lifespan(_: FastAPI):
+    """Read the corpus in the background as the server starts.
+
+    It takes about 16 seconds (every PDF is parsed), too long for the first page
+    view to wait for it. A daemon thread, so stopping the server does not wait either.
+    """
+    threading.Thread(target=_corpus_passages, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Flood exposure API", version="1.0", lifespan=_lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=DEV_ORIGINS, allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Approve-Token"],
 )
+# /api/context is 12.6 MB of JSON, 1.6 MB compressed. Level 5: level 9 takes twice as
+# long to save another 3 %.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
 
 def _table() -> pd.DataFrame:
@@ -267,8 +284,14 @@ def event2021() -> Response:
     return Response(content=EVENT_WEB.read_bytes(), media_type="application/json")
 
 
-def _corpus_passages() -> int:
-    """How many passages the corpus holds; 0 when it is missing, so `meta` still answers."""
+def _corpus_passages() -> int | None:
+    """How many passages the corpus holds, so `meta` always answers at once.
+
+    0 when the corpus is missing, None while it is still being read: "not known
+    yet" must not look like "empty".
+    """
+    if rag.index_loading():
+        return None
     try:
         return len(rag.load_index().passages)
     except rag.CorpusUnavailable:
@@ -694,6 +717,8 @@ class DraftRequest(BaseModel):
     # An upper bound: the prompt budget usually cuts the table shorter.
     rows: int = Field(default=200, ge=1, le=2000)
     return_period: int | None = None
+    #: Rank the 27 Member States only, as the page does when EU-27 is selected.
+    eu_only: bool = False
 
 
 @app.post("/api/draft")
@@ -720,8 +745,13 @@ def draft(req: DraftRequest) -> dict:
     # share, because the rows have to be chosen by something and file order
     # (Albania to Germany at the 10-year period) is not a criterion.
     df, period, _ = _one_return_period(_table(), req.return_period)
+    if req.eu_only:
+        if "country" not in df.columns:
+            raise HTTPException(status_code=400, detail="This table has no `country` "
+                                "column, so it cannot be limited to the EU-27.")
+        df = df[df["country"].isin(EU27)]
     key = _region_key(df)
-    regions = df[key].nunique()
+    regions = f"{df[key].nunique()} {'EU-27 ' if req.eu_only else ''}regions"
     # Without a population there is no share, so the rows keep file order and the
     # note below must not claim a ranking it did not make.
     ranked = {"exposed_pop", "total_pop"} <= set(df.columns)
@@ -736,8 +766,8 @@ def draft(req: DraftRequest) -> dict:
     # Groq answers 413 and every draft falls to the small local model.
     fenced = rag.fence(passages)
     note = (
-        (f"TABLE NOTE: the most exposed of {regions} regions" if ranked
-         else f"TABLE NOTE: rows from {regions} regions, in file order")
+        (f"TABLE NOTE: the most exposed of {regions}" if ranked
+         else f"TABLE NOTE: rows from {regions}, in file order")
         + (f" at the 1-in-{period} year return period" if period else "")
         + (", ranked by the share of their own population exposed" if ranked else "")
         + ". This is an extract, not the whole table: do not state a European total "
@@ -792,6 +822,7 @@ def draft(req: DraftRequest) -> dict:
         "tokens": _public_token_report(df),
         "return_period": period,
         "prompt_rows": len(df),
+        "eu_only": req.eu_only,
         "ranked": ranked,
     }
 
@@ -842,8 +873,8 @@ def ask(req: AskRequest) -> dict:
 # Cap on one approved section: generous for a brief, but a client cannot fill the
 # disk with a single request.
 MAX_APPROVED_CHARS = 50_000
-# Retrieval chunks are about `rag.TARGET_CHARS` long (one sentence can run over),
-# so a passage far past this was never produced by `/api/draft`.
+# Retrieval chunks are at most about `rag.TARGET_CHARS` long, so a passage far
+# past this was never produced by `/api/draft`.
 MAX_PASSAGE_CHARS = 4 * rag.TARGET_CHARS
 
 

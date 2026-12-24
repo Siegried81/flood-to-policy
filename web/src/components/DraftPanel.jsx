@@ -10,7 +10,7 @@ import { approve, draft as requestDraft } from "../api.js";
  * This is also the clearest thing to show a jury asking what stopped the model
  * writing the brief by itself.
  */
-export default function DraftPanel({ returnPeriod, approveTokenRequired = false }) {
+export default function DraftPanel({ returnPeriod, euOnly = false, approveTokenRequired = false }) {
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(null);
   const [edited, setEdited] = useState("");
@@ -47,7 +47,7 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
     // Taken right before the try, so it is always released.
     busy.current = true;
     try {
-      const body = await requestDraft(question, returnPeriod);
+      const body = await requestDraft(question, returnPeriod, euOnly);
       setResult(body);
       setEdited(body.draft ?? "");
       setUnsent(null);
@@ -179,6 +179,7 @@ export default function DraftPanel({ returnPeriod, approveTokenRequired = false 
             <p className="caption">
               The model read {result.prompt_rows}{" "}
               {result.ranked ? "most exposed regions" : "regions, in file order,"}
+              {result.eu_only ? " of the EU-27" : " of all countries in the table"}
               {result.return_period ? ` at the 1-in-${result.return_period} year flood` : ""}
               {result.ranked ? ", ranked by share" : ""}, an extract, so any
               European total in the draft is not from the table.
