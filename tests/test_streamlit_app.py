@@ -24,6 +24,7 @@ from unittest.mock import patch
 
 import pandas as pd
 import pytest
+import requests
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
@@ -746,7 +747,7 @@ def test_the_prompt_says_the_table_is_a_ranked_extract(monkeypatch):
         _ask(table)
 
     prompt = seen["prompt"]
-    assert "ranked extract" in prompt
+    assert "most exposed of 3 regions" in prompt
     assert "do not state a European total" in prompt
     assert "ranked by the share of their own" in prompt
 
@@ -791,19 +792,14 @@ def test_the_draft_survives_a_context_table_being_present(monkeypatch):
     assert app_test.exception == [], [str(e.value) for e in app_test.exception]
     # And still the ranked extract, not the unranked table: the name collision
     # must be fixed by renaming, not by dropping the condition.
-    assert "ranked extract" in seen["prompt"]
+    assert "most exposed of" in seen["prompt"]
 
 
 def test_an_empty_completion_is_reported_rather_than_verified(monkeypatch):
-    """The defect: `rag.complete` returns None when the model answers with
-    message.content: null, and the call was outside any try. `grounding_score`
-    then raised TypeError from inside a regex and the page showed a traceback.
-
-    The root cause is in `src/rag.py`, which another agent owns; this is the call
-    site refusing to store a None and verify it.
-    """
+    """A provider can answer with no text; `rag.complete` raises, and the page
+    says so instead of showing a traceback or an empty draft to approve."""
     table = _nested_table()
-    with _frozen(table), _stubbed_model(monkeypatch, None):
+    with _frozen(table), _stubbed_model(monkeypatch, rag.EmptyCompletion("no text")):
         app_test = _ask(table)
 
     assert app_test.exception == []
@@ -816,7 +812,7 @@ def test_an_unreachable_provider_is_named_not_traced(monkeypatch):
     """A dead venue network is the realistic failure; a stack trace in front of a
     jury reads as a broken deliverable rather than a broken Wi-Fi."""
     table = _nested_table()
-    with _frozen(table), _stubbed_model(monkeypatch, RuntimeError("connection refused")):
+    with _frozen(table), _stubbed_model(monkeypatch, requests.ConnectionError("connection refused")):
         app_test = _ask(table)
 
     assert app_test.exception == []
@@ -1231,10 +1227,14 @@ def test_the_people_and_natura_sections_wait_for_their_columns():
     assert "Population density and household income" not in said
 
 
-def test_the_first_entry_creates_a_missing_log_with_its_header(tmp_path):
+@pytest.mark.parametrize("empty", [False, True])
+def test_the_first_entry_creates_a_missing_log_with_its_header(tmp_path, empty):
     """The log is not committed, so a fresh clone has none; the first entry
     must create it as a table instead of raising FileNotFoundError."""
     log = tmp_path / "docs" / "ai_usage_log.md"
+    if empty:
+        log.parent.mkdir()
+        log.touch()
     usage_log.append_row(log, usage_log.table_row(["09:00", "a", "b", "c", "accepted"]))
     lines = log.read_text(encoding="utf-8").splitlines()
     assert lines[2] == usage_log.table_row(usage_log.LOG_COLUMNS).rstrip("\n")
@@ -1650,3 +1650,68 @@ def test_the_ask_tab_answers_for_the_countries_on_screen(monkeypatch, route):
         countries = next(r for r in app_test.radio if r.label == "Countries")
         countries.set_value(countries.options[1]).run()
         assert top(app_test) == ["RS110"]
+
+
+def test_the_verified_badge_goes_when_the_text_it_checked_changes(monkeypatch):
+    """The badge vouches for one English text and one translation, both unedited."""
+    from src import translate as translate_module
+
+    monkeypatch.setattr(translate_module, "complete", lambda *a, **k: "Environ 26 000 personnes [S1].")
+    with _frozen(_nested_table()):
+        app_test = AppTest.from_file(str(APP), default_timeout=60).run()
+
+        def area(start):
+            return next(t for t in app_test.text_area if t.label.startswith(start))
+
+        def badge():
+            return any("digit by digit" in str(s.value) for s in app_test.success)
+
+        area("English section").set_value("About 26,000 people [S1].").run()
+        next(r for r in app_test.radio if r.label == "Into").set_value("fr").run()
+        next(b for b in app_test.button if b.label == "Translate").click().run()
+        assert badge() and area("French").value == "Environ 26 000 personnes [S1]."
+        area("French").set_value("Environ 62 000 personnes [S1].").run()
+        assert not badge() and "no longer verified" in _texts(app_test)
+        # A second translation replaces the edited text, not only the badge.
+        next(b for b in app_test.button if b.label == "Translate").click().run()
+        assert badge() and area("French").value == "Environ 26 000 personnes [S1]."
+        # Changing the English keeps hand corrections, unverified.
+        area("French").set_value("Environ 26 000 habitants [S1].").run()
+        area("English section").set_value("About 99,000 people [S1].").run()
+        assert not badge() and area("French").value == "Environ 26 000 habitants [S1]."
+        next(r for r in app_test.radio if r.label == "Into").set_value("nl").run()
+        assert area("French").value == "Environ 26 000 habitants [S1]."
+        # A refused one leaves it on screen, named for what it is.
+        next(b for b in app_test.button if b.label == "Translate").click().run()
+        assert "is the earlier translation" in _texts(app_test)
+        assert area("French").value == "Environ 26 000 habitants [S1]."
+    assert app_test.exception == []
+
+
+def test_a_draft_written_for_another_scenario_says_so(monkeypatch):
+    table = _nested_table()
+    with _frozen(table), _stubbed_model(monkeypatch, "Flood risk plans matter [S1]."):
+        app_test = _ask(table)
+        assert "This draft was written for" not in _texts(app_test)
+        slider = app_test.select_slider[0]
+        slider.set_value(next(p for p in sorted(table["return_period"].unique())
+                              if p != slider.value)).run()
+    assert app_test.exception == []
+    assert "This draft was written for" in _texts(app_test)
+
+
+@pytest.mark.parametrize("tool, said", [(" ", "name the tool"), ("Claude", "cannot be written")])
+def test_an_entry_that_was_not_logged_says_so(monkeypatch, tool, said):
+    """An unnamed tool and a read-only docs/ both leave the log unchanged."""
+    def refuse(path, row):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(usage_log, "append_row", refuse)
+    with _frozen(_nested_table()):
+        app_test = AppTest.from_file(str(APP), default_timeout=60).run()
+        next(t for t in app_test.text_input if t.label.startswith("Tool")).set_value(tool)
+        next(b for b in app_test.button if b.label == "Add entry").click().run()
+    assert app_test.exception == []
+    said_so = " ".join(str(m.value) for m in [*app_test.warning, *app_test.error])
+    assert "Not logged" in said_so and said in said_so
+    assert not any("Logged." in str(s.value) for s in app_test.success)

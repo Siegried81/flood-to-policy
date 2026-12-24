@@ -395,7 +395,7 @@ def test_a_period_named_and_answered_adds_no_note(monkeypatch):
     _model(monkeypatch, json.dumps(_spec(return_period=100)))
     answer = nlquery.ask("Exposed people at the 100-year flood over the next 10 years?", _table())
     assert not any("names the" in n for n in answer.notes)
-    assert nlquery.named_periods("the 100-year flood over the next 10 years") == [100]
+    assert nlquery.named_periods("the 100-year flood over the next 10 years", _table()) == [100]
 
 
 # --- gaps between the question and the spec -------------------------------------
@@ -445,3 +445,40 @@ def test_an_empty_completion_is_a_502_on_ask(client, monkeypatch):
     monkeypatch.setattr(rag, "complete_with_provider", empty)
     response = client.post("/api/ask", json={"question": "Most exposed region?"})
     assert response.status_code == 502
+
+
+def test_a_country_outside_the_eu_is_recognised_by_name():
+    """Country names come from the table, which also holds EFTA and candidates."""
+    table = pd.DataFrame({"nuts_id": ["NO020", "BE100"], "country": ["NO", "BE"],
+                          "country_name": ["Norway", "Belgium"]})
+    assert nlquery._country_codes("What about Norway?", table) == ["NO"]
+
+
+@pytest.mark.parametrize("item", [
+    {"column": "total_pop", "op": ["<"], "value": 1},
+    {"column": "total_pop", "op": {}, "value": 1},
+    {"column": "total_pop", "op": ">", "value": 10 ** 400},
+])
+def test_a_filter_of_the_wrong_shape_is_refused_not_a_crash(item):
+    """A model can write any JSON: an unhashable operator or a number past float range too."""
+    table = pd.DataFrame({"nuts_id": ["BE100"], "total_pop": [10.0]})
+    with pytest.raises(nlquery.SpecError):
+        nlquery.validate({"columns": ["total_pop"], "filters": [item]}, table)
+
+
+def test_a_share_of_people_is_not_a_return_period():
+    for share in ("1 in 3 residents over 65", "1 in 5 adults", "1 in 4 of residents", "1 in 10 people", "1 in 12",
+                  "1 in 10 citizens", "1 in 100 schools",
+                  "1 in 100 school events"):
+        assert nlquery.named_periods(f"Where are more than {share}?", _table()) == []
+    for flood in ("a 1 in 100 flood?", "1 in 100?", "a 1 in 100 river flood", "a 1 in 100 chance",
+                  "1 in 100, and where?", "a 1 in 100 flooding?", "a 1 in 100 AEP event",
+                  "a 1 in 100 annual exceedance probability", "floods at 1 in 100 in Belgium", "it at a 1 in 100 for Liège?"):
+        assert nlquery.named_periods(f"Who is exposed to {flood}", _table()) == [100]
+    assert nlquery.named_periods("Which T 5 regions?", _table()) == []
+    assert nlquery.named_periods("At T=100?", _table()) == nlquery.named_periods("At T100?", _table()) == [100]
+
+
+def test_an_integer_too_long_to_parse_is_a_refusal():
+    with pytest.raises(nlquery.SpecError, match="not valid JSON"):
+        nlquery.parse('{"limit": ' + "9" * 5000 + "}")

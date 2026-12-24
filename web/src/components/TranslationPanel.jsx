@@ -25,6 +25,8 @@ export default function TranslationPanel() {
   const [language, setLanguage] = useState("fr");
   const [source, setSource] = useState("");
   const [result, setResult] = useState(null);
+  // The server checked one English text against the one translation it returned.
+  const [edited, setEdited] = useState(false);
   const [state, setState] = useState("idle");
   const [error, setError] = useState(null);
 
@@ -42,14 +44,14 @@ export default function TranslationPanel() {
   const run = async () => {
     setState("working");
     setError(null);
-    setResult(null);
     try {
       setResult(await requestTranslation(source, language));
+      setEdited(false);
     } catch (e) {
       // Both the refusal (422) and an unreachable model (502) arrive here with
-      // the server's own sentence. Shown as the error it is, never beside a
-      // paragraph the reader could mistake for the translation.
-      setError(e.message);
+      // the server's own sentence. An earlier translation stays, since it may hold
+      // hand corrections, and is named so nobody takes it for the one that failed.
+      setError(result ? `${e.message} The text below is the earlier translation.` : e.message);
     } finally {
       setState("idle");
     }
@@ -69,7 +71,12 @@ export default function TranslationPanel() {
         id="translate-source"
         rows={8}
         value={source}
-        onChange={(e) => setSource(e.target.value)}
+        readOnly={state === "working"}
+        onChange={(e) => {
+          setSource(e.target.value);
+          // Kept, since it may hold hand corrections, but no longer verified.
+          setEdited(true);
+        }}
         placeholder="Paste the approved English section here."
       />
 
@@ -78,6 +85,7 @@ export default function TranslationPanel() {
         <select
           id="translate-language"
           value={language}
+          disabled={state === "working"}
           onChange={(e) => setLanguage(e.target.value)}
         >
           {languages.map((entry) => (
@@ -99,10 +107,16 @@ export default function TranslationPanel() {
 
       {result && (
         <>
-          <p className="note">
-            {result.numbers_checked} figures and {result.citations_checked}{" "}
-            citations checked against the English, digit by digit.
-          </p>
+          {edited ? (
+            <p className="error">
+              The English or the translation was edited since the check: the figures and citations below are no longer verified.
+            </p>
+          ) : (
+            <p className="note">
+              {result.numbers_checked} figures and {result.citations_checked}{" "}
+              citations checked against the English, digit by digit.
+            </p>
+          )}
           <label htmlFor="translate-output">
             {result.language_name}: edit freely
           </label>
@@ -110,7 +124,11 @@ export default function TranslationPanel() {
             id="translate-output"
             rows={8}
             value={result.text}
-            onChange={(e) => setResult({ ...result, text: e.target.value })}
+            readOnly={state === "working"}
+            onChange={(e) => {
+              setResult({ ...result, text: e.target.value });
+              setEdited(true);
+            }}
           />
           <p className="note">
             The check compares digits, not formatting: 29,727,887 and 29 727 887

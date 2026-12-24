@@ -141,21 +141,40 @@ def groups(text: str) -> list[tuple[str, ...]]:
     return [tuple(re.split(r"[^\d]", m.group())) for m in _NUMBER.finditer(text)]
 
 
-def _same_figure(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
-    """Whether two digit-group tuples can be the same number in two locales.
+def _same_figure(a: str, b: str) -> bool:
+    """Whether two numbers as written can be the same number in two locales.
 
     Equal groups always are. Otherwise the one legitimate difference is a
-    thousands grouping added or dropped - `26000` against `26 000` - which is
-    only possible when every group after the first has exactly three digits.
-    A short trailing group ("1.5", "16.9") is a decimal part, and losing its
-    boundary multiplies the figure.
+    thousands grouping added or dropped - `26000` against `26 000`, `1234.5`
+    against `1 234,5` - so the two must share a reading. A short trailing group
+    ("1.5", "16.9") can only be a decimal part, and losing its boundary
+    multiplies the figure.
     """
-    if a == b:
-        return True
-    if "".join(a) != "".join(b):
-        return False
-    grouped, plain = (a, b) if len(a) > len(b) else (b, a)
-    return len(plain) == 1 and all(len(g) == 3 for g in grouped[1:])
+    return groups(a) == groups(b) or bool(_readings(a) & _readings(b))
+
+
+def _readings(number: str) -> set[tuple[str, str]]:
+    """Every (whole, decimals) pair a number as written can stand for.
+
+    Groups are thousands marks only when the first has at most three digits and
+    the others exactly three. The last group may be the decimals instead, when a
+    point or a comma that is not already grouping the thousands precedes it:
+    "1 234,567" can be 1234.567, "1 234 567" cannot.
+    """
+    parts, marks = tuple(re.split(r"\D", number)), re.findall(r"\D", number)
+    if len(parts) == 1:
+        return {(parts[0], "")}
+
+    def thousands(p: tuple[str, ...]) -> bool:
+        """Whether the groups can be split by thousands marks: 1 to 3 digits, then threes."""
+        return len(p) == 1 or (len(p[0]) <= 3 and all(len(g) == 3 for g in p[1:]))
+
+    found = set()
+    if thousands(parts):
+        found.add(("".join(parts), ""))
+    if marks[-1] in ".," and marks[-1] not in marks[:-1] and thousands(parts[:-1]):
+        found.add(("".join(parts[:-1]), parts[-1]))
+    return found
 
 
 #: Scale words per language, as powers of ten. Separate tables because the same
@@ -178,7 +197,8 @@ SCALES = {
 NEGATORS = {
     "en": {"not", "no", "never", "none", "nor", "without", "cannot", "nothing",
            "nobody", "neither"},
-    "fr": {"pas", "jamais", "aucun", "aucune", "sans", "ni", "rien", "nul", "nulle"},
+    "fr": {"pas", "jamais", "aucun", "aucune", "sans", "ni", "rien", "nul", "nulle",
+           "nuls", "nulles"},
     "nl": {"niet", "geen", "nooit", "zonder", "noch", "niets", "niemand"},
     "de": {"nicht", "kein", "keine", "keinen", "keinem", "keiner", "keines", "nie",
            "niemals", "ohne", "weder", "nichts", "niemand"},
@@ -186,8 +206,9 @@ NEGATORS = {
 _NOT_ONLY = re.compile(
     r"\b(?:not\s+only|not\s+just|(?:(?:ne|n['’])\s*[^\W\d_]+\s+)?pas\s+seulement|"
     r"non\s+seulement|niet\s+alleen|nicht\s+nur)\b", re.IGNORECASE)
-#: "n°" / "nº" is French for "No." (a number), not the "n'" of a negation.
-_NUMERO = re.compile(r"\b[nN]\s*[°º]")
+#: The elided "ne". Spelled out before counting, so that a bare "n" (a variable,
+#: an initial, the "n°" of a regulation number) is not read as a negation.
+_ELIDED_NE = re.compile(r"\bn['’]", re.IGNORECASE)
 #: The two halves of "neither ... nor" in each language; German "noch" is not a
 #: negator on its own ("still"), so "weder" alone carries the German pair.
 _CORRELATIVES = {"en": ("neither", "nor"), "fr": ("ni", "ni"), "nl": ("noch", "noch"),
@@ -218,7 +239,9 @@ def negations(text: str, language: str, pair_once: bool = True) -> int:
     ni" in French, so `check` accepts a match under either reading.
     """
     text = _NOT_ONLY.sub(" ", _CITATION.sub(" ", text))
-    text = _NUMERO.sub(" ", re.sub(r"\bNo\.\s*(?=\d)", " ", text))
+    text = re.sub(r"\bNo\.\s*(?=\d)", " ", text)
+    if language == "fr":
+        text = _ELIDED_NE.sub("ne ", text)
     words = NEGATORS[language]
     first, second = _CORRELATIVES[language]
     total = 0
@@ -235,10 +258,10 @@ def negations(text: str, language: str, pair_once: bool = True) -> int:
             # restrictive: in "qu'ils ne peuvent résoudre" the "qu'" comes first
             # and the "ne" is a full negation.
             said = _words(sentence)
-            nes = [i for i, w in enumerate(said) if w in ("ne", "n")]
+            nes = [i for i, w in enumerate(said) if w == "ne"]
             ques = [i for i, w in enumerate(said) if w in ("que", "qu")]
             restrictive = sum(1 for i in nes if any(j > i for j in ques))
-            bare = said.count("ne") + said.count("n") - len(found) - restrictive
+            bare = len(nes) - len(found) - restrictive
             total += max(0, bare)
     return total
 
@@ -302,13 +325,13 @@ def check(source: str, translated: str, language: str | None = None) -> None:
             "The figures changed." + counts + detail
             + " Nothing is shown rather than a figure nobody can trace."
         )
-    moved = [(a, b) for a, b in zip(groups(source), groups(translated))
-             if not _same_figure(a, b)]
+    written = [_NUMBER.findall(_CITATION.sub(" ", text)) for text in (source, translated)]
+    moved = [(a, b) for a, b in zip(*written) if not _same_figure(a, b)]
     if moved:
-        shown = [f"{'.'.join(a)} became {'.'.join(b)}" for a, b in moved[:5]]
+        shown = [f"{a} became {b}" for a, b in moved[:5]]
         raise TranslationFailed(
             "A decimal point moved: the digits are the same but the figure is not ("
-            + "; ".join(shown) + ", groups shown separated by '.'). Nothing is "
+            + "; ".join(shown) + "). Nothing is "
             "shown rather than a figure ten or a hundred times off."
         )
     want, got = citations(source), citations(translated)
@@ -330,7 +353,20 @@ def check(source: str, translated: str, language: str | None = None) -> None:
             "10^12 in French and German."
         )
     want, got = negations(source, "en"), negations(translated, language)
-    readings_src = {negations(source, "en", once) for once in (True, False)}
+    # "Zero exposure" is no negation in English, and "exposition nulle" is counted
+    # as one in French because it also translates "no exposure". Each "zero" (or "null")
+    # rendered by a "nul" rather than by "zéro" is therefore expected once more. After
+    # "non" ("non-zero", "non nulle") either word says the opposite and does not count.
+    zeros = 0
+    if language == "fr":
+        def count(text: str, *wanted: str) -> int:
+            """How often one of the words appears without "non" before it."""
+            words = _words(text)
+            return sum(w in wanted and before != "non" for before, w in zip(["", *words], words))
+
+        zeros = min(max(0, count(source, "zero", "nil", "null") - count(translated, "zéro")),
+                    count(translated, "nul", "nulle", "nuls", "nulles"))
+    readings_src = {negations(source, "en", once) + zeros for once in (True, False)}
     readings_out = {negations(translated, language, once) for once in (True, False)}
     if not readings_src & readings_out:
         raise TranslationFailed(

@@ -224,9 +224,9 @@ class _RobotsCache:
     # RFC 9309 section 2.3.1.3 is explicit: on a 4xx the crawler "MAY access any
     # resource", because the absence of the file means no rules were declared -
     # not that the rules are unknown. Collapsing the two was blocking legitimate
-    # sources: five of the hosts this project downloads from publish no
+    # sources: four of the hosts this project downloads from publish no
     # robots.txt (jeodpp, gisco-services, geoservices.wallonie.be, the CEMS S3
-    # bucket, api.gdeltproject.org), and so does environnement.wallonie.be,
+    # bucket), and so does environnement.wallonie.be,
     # which serves the official Walloon flood-management documents. Refusing
     # those reported "disallowed by robots.txt" when the truth was "there is no
     # robots.txt", which is a misleading refusal rather than a careful one.

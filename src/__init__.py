@@ -1,8 +1,7 @@
 """Load `.env` once, before any module in this package reads an environment variable.
 
 Every optional integration here is keyed off one variable - `GROQ_API_KEY` for
-generation, `RDH_BEARER_TOKEN` for the Risk Data Hub, `LANGSMITH_*` for tracing,
-`NEWSAPI_KEY` for the recency top-up - and each degrades to "unavailable" when
+generation, `RDH_BEARER_TOKEN` for the Risk Data Hub - and each degrades to "unavailable" when
 its variable is missing. Without this call, a `.env` that was filled in correctly
 but never read is indistinguishable from one that is empty: the kit reports every
 integration as unavailable and looks like a wrong-key problem. That is the worst

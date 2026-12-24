@@ -7,12 +7,10 @@ writes its answers to `web/public/europe/`. The page then reads the same JSON it
 would have received from the server: one code path computes every figure, and
 the static demo cannot drift from the local app.
 
-Three choices here are load-bearing:
+Two choices here are load-bearing:
 
 * **Every answer is the API's own.** Nothing is recomputed here; a change to a
   route shows up in the static build at the next export.
-* **The context table is cut to the columns the Context tab draws.** The full
-  answer is 12.5 MB, most of it per-member climate columns no panel shows.
 * **The vulnerability index is precomputed for every indicator subset, every
   return period, at the panel's default perturbation (0.3) and top 10.** The
   index needs the Monte Carlo sensitivity in `src/vulnerability.py`; porting it
@@ -30,7 +28,6 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -42,16 +39,6 @@ OUT = ROOT / "web" / "public" / "europe"
 #: Defaults of `VulnerabilityPanel.jsx`; the static build answers these only.
 PERTURBATION = 0.3
 TOP_N = 10
-
-#: Context columns the Context tab reads (`ContextPanel.jsx`), as patterns so a
-#: new climate period or built-up return period is kept without editing this.
-CONTEXT_KEEP = re.compile(
-    r"^(nuts_id|lau_id"
-    r"|change_pct_ensemble_(median|min|max)_.+"
-    r"|ensemble_(robust_on_sign|agrees_on_sign|size_uncertain)_.+"
-    r"|built_share_exposed_rp\d+|exposed_built_m2_rp\d+|built_total_m2"
-    r"|apsfr_.+|shared_.+|basin_countries_max)$"
-)
 
 
 def subset_key(indicators) -> str:
@@ -85,11 +72,7 @@ def export(out: Path = OUT) -> dict[str, int]:
     for period in meta["return_periods"]:
         files[f"exposure_rp{period}.json"] = _get(client, f"/api/exposure?return_period={period}")
 
-    context = _get(client, "/api/context")
-    context["rows"] = [
-        {k: v for k, v in row.items() if CONTEXT_KEEP.match(k)} for row in context["rows"]
-    ]
-    files["context.json"] = context
+    files["context.json"] = _get(client, "/api/context")
 
     indicators = meta["indicators"]
     subsets = [

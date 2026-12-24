@@ -185,8 +185,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
 
-      # Docker Hub page text, taken from DOCKERHUB.md (the README is too long
-      # for Hub's 25 kB limit). Needs a token with Read/Write/Delete scope;
+      # Docker Hub page text, taken from DOCKERHUB.md (written for someone running
+      # the image, where the README is for the repository). Needs a token with Read/Write/Delete scope;
       # continue-on-error so a description problem never fails a good publish.
       - if: env.DOCKERHUB_USERNAME != '' && github.ref == 'refs/heads/main'
         continue-on-error: true

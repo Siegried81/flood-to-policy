@@ -1,6 +1,22 @@
 import React, { useRef, useState } from "react";
 import { approve, draft as requestDraft } from "../api.js";
 
+/** What the checks found in one text, or nothing when they found nothing. */
+function Findings({ intro, check }) {
+  if (!check?.unsupported_numbers?.length && !check?.uncited_sentences?.length) return null;
+  return (
+    <div className="caption warn-text" role="note">
+      {intro}
+      {check.unsupported_numbers?.length > 0 && (
+        <> Numbers in no source: {check.unsupported_numbers.join(", ")}.</>
+      )}
+      {check.uncited_sentences?.length > 0 && (
+        <> Sentences citing no source: {check.uncited_sentences.join(" | ")}</>
+      )}
+    </div>
+  );
+}
+
 /**
  * Drafting a brief section, behind an approval gate.
  *
@@ -167,6 +183,9 @@ export default function DraftPanel({ returnPeriod, euOnly = false, approveTokenR
             </p>
           )}
 
+          {/* Before the approve button: the press is informed only if these are read first. */}
+          <Findings intro="Check in the model's draft before approving." check={result} />
+
           {result.unknown_claims?.length > 0 && (
             <p className="caption warn-text">
               The model answered I DON'T KNOW on {result.unknown_claims.length}{" "}
@@ -244,17 +263,8 @@ export default function DraftPanel({ returnPeriod, euOnly = false, approveTokenR
             {approved && <span className="chip ok">appended {approved}</span>}
           </div>
 
-          {approved && (verification?.unsupported_numbers?.length > 0
-            || verification?.uncited_sentences?.length > 0) && (
-            <div className="caption warn-text" role="note">
-              Appended, with findings recorded beside the text.
-              {verification.unsupported_numbers?.length > 0 && (
-                <> Numbers in no source: {verification.unsupported_numbers.join(", ")}.</>
-              )}
-              {verification.uncited_sentences?.length > 0 && (
-                <> Sentences citing no source: {verification.uncited_sentences.join(" | ")}</>
-              )}
-            </div>
+          {approved && (
+            <Findings intro="Appended, with findings recorded beside the text." check={verification} />
           )}
         </>
       )}

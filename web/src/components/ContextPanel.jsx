@@ -8,9 +8,10 @@ const pct = (value) => (value == null ? "n/a" : `${value.toFixed(1)}%`);
 /**
  * What qualifies an exposure figure, without being one.
  *
- * Three layers from a second frozen table: how river discharge moves under a
- * future climate, how much built-up surface sits in the flood zone, and how far
- * a region's basin reaches across a national border. None of them is an exposure
+ * Four layers from a second frozen table: how river discharge moves under a
+ * future climate, how much built-up surface sits in the flood zone, what the
+ * Member State declared at risk, and how far a region's basin reaches across a
+ * national border. None of them is an exposure
  * count, and none of them is ever merged into the exposure rows - the
  * vulnerability index is a weighted mean over whatever numeric columns it is
  * offered, so a climate percentage carried on an exposure row would be one
@@ -140,7 +141,8 @@ export default function ContextPanel({ names = new Map() }) {
         A second frozen table, built by <code>scripts/build_context.py</code>.
         Everything here describes the ground and the future around an exposure
         count without being one, which is why it is not merged into the exposure
-        table.
+        table. It covers every country in the table, whatever the EU-27 switch on
+        the Exposure tab says.
       </p>
 
       <h3>River discharge, against the 1971-2000 reference</h3>
@@ -303,16 +305,16 @@ export default function ContextPanel({ names = new Map() }) {
             whole country) to 0.004% (ES, CY, river reaches reported as ribbons).
           </p>
           {uncovered.length > 0 && (
-            // The caveat that stops a false accusation: the layer carries 26
-            // country codes across both reporting cycles, and Ireland is not one
-            // of them.
+            // The caveat that stops a false accusation: Ireland and Lithuania are
+            // Member States the layer does not carry.
             <p className="error">
               <strong>
                 {uncovered.length.toLocaleString()} regions sit in a country this
                 dataset never covered.
               </strong>{" "}
-              Their blank is not a finding about that country, and their share is
-              left empty rather than set to zero.
+              A blank is not a finding about any of them, and the share is left empty
+              rather than set to zero. Two, Ireland and Lithuania, are Member States
+              bound by the Directive.
             </p>
           )}
           <p>

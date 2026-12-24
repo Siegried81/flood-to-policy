@@ -74,8 +74,7 @@ export function defaultReturnPeriod(periods = []) {
   return periods.at(-1) ?? null;
 }
 
-// The European exposure views, as they were before the July 2021 view became
-// the landing page. `config` comes from GET /api/config; null while it loads
+// The European exposure views. `config` comes from GET /api/config; null while it loads
 // means "assume the local behaviour", and App passes `unknown` when it failed.
 export default function EuropeView({ config }) {
   const modelsOff = config ? !config.llm_enabled : false;
@@ -108,7 +107,15 @@ export default function EuropeView({ config }) {
   useEffect(() => {
     if (!meta) return;
     setError(null);
-    getExposure(returnPeriod).then(setExposure).catch((e) => setError(e.message));
+    // Dragging the slider sends several requests, and a slow earlier answer must
+    // not replace the period now selected.
+    let current = true;
+    getExposure(returnPeriod)
+      .then((body) => current && setExposure(body))
+      .catch((e) => current && setError(e.message));
+    return () => {
+      current = false;
+    };
   }, [meta, returnPeriod]);
 
   // Rank on share of residents, not absolute count: an absolute ranking just

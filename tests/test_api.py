@@ -471,10 +471,16 @@ def test_a_draft_cut_at_the_token_limit_says_so(client, monkeypatch):
 
 
 def test_an_unreachable_provider_is_a_502(client, monkeypatch):
-    _stub_model(monkeypatch, reply=RuntimeError("connection refused"))
+    _stub_model(monkeypatch, reply=requests.ConnectionError("connection refused"))
     response = client.post("/api/draft", json={"question": "flood risk plans?"})
     assert response.status_code == 502
-    assert "No model reachable (RuntimeError)" in response.json()["detail"]
+    assert "No model reachable (ConnectionError)" in response.json()["detail"]
+
+
+def test_a_bug_while_drafting_is_not_reported_as_an_unreachable_model(client, monkeypatch):
+    _stub_model(monkeypatch, reply=KeyError("exposed_pop"))
+    with pytest.raises(KeyError):  # the test client re-raises what a server answers as a 500
+        client.post("/api/draft", json={"question": "flood risk plans?"})
 
 
 def test_the_provider_error_text_is_logged_not_returned(client, monkeypatch, caplog):
@@ -482,7 +488,7 @@ def test_the_provider_error_text_is_logged_not_returned(client, monkeypatch, cap
     502 detail, and an SDK or HTTP error names hosts, paths and request parts.
     The class name is enough for the client; the message goes to the log."""
     leak = "connection refused to http://10.0.0.7:11434 reading /home/ops/.env"
-    _stub_model(monkeypatch, reply=RuntimeError(leak))
+    _stub_model(monkeypatch, reply=requests.ConnectionError(leak))
     with caplog.at_level("WARNING", logger="api.main"):
         response = client.post("/api/draft", json={"question": "flood risk plans?"})
     assert response.status_code == 502
@@ -1442,3 +1448,49 @@ def test_large_answers_are_compressed_for_a_browser_that_accepts_it(client) -> N
     assert packed.headers["content-encoding"] == "gzip"
     assert "content-encoding" not in plain.headers
     assert packed.json() == plain.json()
+
+
+def test_the_react_panels_drop_what_no_longer_matches_the_controls():
+    """No JS test runner in this repo, so the guards are pinned in the source."""
+    web = ROOT / "web" / "src"
+
+    def flat(name):
+        return " ".join((web / name).read_text(encoding="utf-8").split())
+
+    europe = flat("EuropeView.jsx")
+    assert "current && setExposure(body)" in europe and "current = false" in europe
+    translation = flat("components/TranslationPanel.jsx")
+    # Typing in the English marks the translation unverified and keeps hand corrections.
+    typed = translation.split("setSource(e.target.value);")[1].split("}}")[0]
+    assert "setEdited(true)" in typed and "setResult" not in typed
+    # A failed request keeps the earlier text too.
+    assert "setResult(null)" not in translation and "is the earlier translation." in translation
+    assert translation.count("setEdited(true)") == 2 and "{edited ? (" in translation
+    draft = flat("components/DraftPanel.jsx")
+    assert draft.index("check={result}") < draft.index("check={verification}")
+    ranking = flat("components/VulnerabilityPanel.jsx")
+    assert "Math.min(100, Math.max(1," in ranking and "top {result.topN}" in ranking
+
+
+def test_context_rows_hold_only_the_columns_the_page_draws(client, frozen_context):
+    frozen_context(_context_table().assign(
+        hera_river_cells=1, change_pct_ensemble_p25_2041_2070=9.0, natura2000_km2=0.4,
+        ensemble_robust_on_sign_2041_2070=True, shared_with="DE", shared_basins="Meuse"))
+    body = client.get("/api/context").json()
+    row = body["rows"][0]
+    assert not {"hera_river_cells", "change_pct_ensemble_p25_2041_2070", "natura2000_km2"} & set(row)
+    for kept in ("nuts_id", "change_pct_ensemble_median_2041_2070", "change_pct_ensemble_min_2041_2070",
+                 "change_pct_ensemble_max_2041_2070", "ensemble_robust_on_sign_2041_2070",
+                 "ensemble_agrees_on_sign_2041_2070", "ensemble_size_uncertain_2041_2070",
+                 "built_share_exposed_rp100", "exposed_built_m2_rp100", "built_total_m2",
+                 "apsfr_share", "apsfr_declared", "apsfr_cycle", "apsfr_country_reported",
+                 "shared_basin_share", "shared_basins", "shared_with", "basin_countries_max"):
+        assert kept in row, kept
+    # Computed before the cut, from a column the page does not draw.
+    assert {p["members"] for p in body["climate_periods"]} == {1, 2}
+
+
+def test_a_nan_in_the_body_is_a_422_not_a_500(client):
+    response = client.post("/api/vulnerability", content='{"indicators": ["exposed_pop"], "perturbation": NaN}',
+                           headers={"Content-Type": "application/json"})
+    assert response.status_code == 422 and response.json()["detail"][0]["loc"][-1] == "perturbation"

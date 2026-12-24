@@ -32,7 +32,11 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
 COPY data/processed/event_2021_web.json /data/processed/event_2021_web.json
-RUN npm run build
+# The build copies public/ into dist/. The 37 MB map is kept once, in dist/, with a
+# link at the path the Streamlit app reads; node_modules stays out of the image.
+RUN npm run build \
+    && ln -sf ../../dist/team9/flood_map.html public/team9/flood_map.html \
+    && rm -rf node_modules public/event_2021_web.json
 
 FROM ${BASE_IMAGE} AS app
 
@@ -72,9 +76,8 @@ COPY --chown=app:app scripts/ ./scripts/
 # The Streamlit "AI log" tab appends to docs/ai_usage_log.md; owned by `app` so it stays writable.
 COPY --chown=app:app docs/ ./docs/
 COPY --chown=app:app README.md pytest.ini ./
-# web/ carries the Vite sources; web/dist comes from the `web` stage.
-COPY --chown=app:app web/ ./web/
-COPY --from=web --chown=app:app /web/dist ./web/dist
+# The Vite sources and the built web/dist, both from the `web` stage.
+COPY --from=web --chown=app:app /web ./web
 # bi/: Power BI project text definitions (bi/data/ is excluded in .dockerignore).
 COPY --chown=app:app bi/ ./bi/
 # The four files committed under data/processed/: the frozen tables, the July 2021

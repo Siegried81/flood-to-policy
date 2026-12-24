@@ -57,7 +57,7 @@ def flatten(data: pd.DataFrame | list[dict]) -> pd.DataFrame:
 
 def _cell(value) -> str:
     """Render one value as a TOON token. Shared by headers and rows."""
-    if value is None or (isinstance(value, float) and pd.isna(value)):
+    if pd.api.types.is_scalar(value) and pd.isna(value):  # None, NaN, pd.NA, NaT
         return "null"
     if isinstance(value, bool) or str(type(value)).endswith("bool_'>"):
         return "true" if bool(value) else "false"

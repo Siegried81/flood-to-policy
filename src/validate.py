@@ -64,7 +64,7 @@ gap can miss a flash flood that drained in hours. So a "false alarm" may be a
 miss by the satellite: the hit rate is a LOWER bound and the false alarm ratio an
 UPPER bound. Structurally: `caveat` is a field of `Agreement`, a column of every
 row of `agreement_by_unit`, and part of the `headline` sentence - the same reason
-`events.blind_spots` puts a caveat in every row and `losses.total_by_unit`
+`losses.total_by_unit`
 repeats its coverage ratio on every row. A column survives a copy-paste into a
 slide; a footnote does not.
 

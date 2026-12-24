@@ -25,6 +25,7 @@ wrong region passes all four. The reader of the passages is the last check.
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 import re
@@ -40,6 +41,8 @@ from pathlib import Path
 
 from src.data_io import DATA
 from src.toon_io import fit_rows, flatten
+
+log = logging.getLogger(__name__)
 
 # A BM25 score alone is a bad gate: it is not comparable across queries, and it
 # grows with corpus size and with the rarity of whatever term happened to match.
@@ -89,7 +92,7 @@ _STOPWORDS = frozenset(
     "it its this that these those which who what when where how not do does did "
     "has have had can could will would should may might also than then there "
     "le la les un une des du de et ou mais au aux en dans par pour avec sur sous "
-    "est sont ete etre qui que quoi dont ce cette ces il elle ils elles leur pas"
+    "est sont ete été etre être qui que quoi dont ce cette ces il elle ils elles leur pas"
     .split()
 )
 
@@ -251,7 +254,12 @@ def _read(path: Path) -> str:
             from pypdf import PdfReader  # lazy: only PDF corpora pay for it
         except ImportError:
             return ""
-        return "\n".join((page.extract_text() or "") for page in PdfReader(str(path)).pages)
+        try:
+            return "\n".join((page.extract_text() or "") for page in PdfReader(str(path)).pages)
+        except Exception as exc:  # pypdf raises many types on a damaged or encrypted file
+            # One unreadable file must not take the rest of the corpus down.
+            log.warning("corpus file %s skipped, unreadable: %s", path.name, exc)
+            return ""
     if suffix not in {".txt", ".md", ".html", ".htm"}:
         return ""
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -315,8 +323,7 @@ def search(question: str, k: int = 5) -> list[dict]:
     """Retrieve, or return nothing at all when the corpus is silent.
 
     The empty list is the point: it is what makes the pipeline refuse instead of
-    inventing. `workflow._draft` is never handed passages that did not clear the
-    gate.
+    inventing. No draft is written from passages that did not clear the gate.
     """
     index = load_index()
     hits = index.search(question, k)
@@ -368,6 +375,12 @@ def grounding_score(answer: str, passages: list[dict]) -> float:
 # space alternative is tried first and insists on three-digit groups, so
 # "in 2021 3 regions" stays two numbers while "26 000" is one.
 _FIGURE_RE = re.compile(r"(?<!\d)(\d{1,3}(?:[   ]\d{3})+|\d+(?:[.,]\d+)*)(?!\d)")
+# "1,234" or "1,234.5": commas that can only group thousands.
+_GROUPED_RE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+# "Articles 101,102": after a word that takes numbers, a comma may separate them.
+_LISTED_RE = re.compile(
+    r"\b(?:articles?|arts?\.?|artikel(?:e?n)?|sections?|annex(?:es?)?|pages?"
+    r"|paragraph(?:e?s)?|recitals?)\s+\d+(?:,\d+)+", re.IGNORECASE)
 _SPACES = "   "
 
 
@@ -392,13 +405,16 @@ def _draft_value(token: str) -> float | None:
         return None
 
 
-def _source_values(token: str) -> set[float]:
+def _source_values(token: str, table: bool = False) -> set[float]:
     """Every value a number in a source can mean, whatever its language.
 
     A passage may be French or Dutch, where `1.345` is a thousand and `16,9` a
     decimal, and the table is written by Python. So the reference keeps every
     reading of an ambiguous token: being generous here can only let a draft
-    number through, never flag a correct one.
+    number through, never flag a correct one. A token that is not ambiguous gets
+    no extra reading: "4.2.1" is a section and not 42.1, and "1,234.5" in a
+    passage is not 234.5. `table` marks a TOON table, where a comma always
+    separates cells.
     """
     compact = token
     for space in _SPACES:
@@ -410,10 +426,14 @@ def _source_values(token: str) -> set[float]:
         if all(len(g) == 3 for g in groups[1:]):
             values.add(float("".join(groups)))
         # ... or the last one a decimal point and the others thousands marks.
-        values.add(float("".join(groups[:-1]) + "." + groups[-1]))
+        if all(len(g) == 3 for g in groups[1:-1]):
+            values.add(float("".join(groups[:-1]) + "." + groups[-1]))
+    # A dotted date also states its year.
+    if date := re.fullmatch(r"\d{1,2}\.\d{1,2}\.(\d{4})", compact):
+        values.add(float(date.group(1)))
     # ... or a comma-delimited row of separate values, which is what a TOON
     # table row is: "26000.0,100,0.18" is three cells, not one number.
-    if "," in compact:
+    if "," in compact and (table or not _GROUPED_RE.fullmatch(compact)):
         for cell in compact.split(","):
             try:
                 values.add(float(cell))
@@ -445,15 +465,21 @@ def unsupported_numbers(answer: str, passages: list[dict], table_text: str = "")
 
     What this does not catch, and the UI has to say: a number that IS in a
     source but attached to the wrong thing ("Hainaut 4,000; Namur 26,000" with
-    the two swapped), a number written out in words, and a rounded figure that
+    the two swapped), a sign ("-5%" against "+5%"; a source mostly writes it in
+    words, "a 5% decrease"), a number written out in words, and a rounded figure that
     is right ("about 26,000" for 25,873 is flagged, a false alarm the reader
     resolves). It is a list of figures to check by eye, not a verdict.
     """
     sources = [*(p["text"] for p in passages), table_text]
     reference: set[float] = set()
-    for text in sources:
+    for i, text in enumerate(sources):
+        is_table = i == len(passages)
+        if not is_table:
+            # Added, not replaced: "on page 26,000 residents" keeps its thousands.
+            text = " ; ".join([text, *(m.group().replace(",", ", ")
+                                      for m in _LISTED_RE.finditer(text))])
         for token, _ in _figures(text):
-            reference.update(round(v, 9) for v in _source_values(token))
+            reference.update(round(v, 9) for v in _source_values(token, is_table))
     missing = []
     for token, percent in _figures(answer):
         value = _draft_value(token)
@@ -759,7 +785,7 @@ def _groq_once(prompt: str, system: str, key_var: str) -> str:
     try:
         choice = payload["choices"][0]
         content = choice["message"]["content"]
-    except (KeyError, IndexError) as exc:
+    except (KeyError, IndexError, TypeError) as exc:
         raise EmptyCompletion("groq sent a response with no choices in it") from exc
     # A draft cut at the token limit still parses and can pass the number checks
     # with its last claim missing, so it is treated as no answer.
@@ -866,7 +892,7 @@ def _ollama(prompt: str, system: str) -> str:
     payload = response.json()
     try:
         content = payload["message"]["content"]
-    except KeyError as exc:
+    except (KeyError, TypeError) as exc:
         raise EmptyCompletion("ollama sent a response with no message in it") from exc
     # Same rule as Groq and Claude: a draft cut at the token or context limit
     # may have lost its last cited claim, so it never passes as complete.
@@ -1090,7 +1116,7 @@ def _neutralise_source_tags(text: str) -> str:
 def draft_prompt(question: str, table_block: str, fenced: str) -> str:
     """The user prompt for one drafted section: question, table, fenced sources.
 
-    One assembly for the API, the Streamlit tab and the workflow graph, so the
+    One assembly for the API and the Streamlit tab, so the
     layout the citation check relies on cannot drift between them. The rules
     the model must follow (cite every claim, answer `DONT_KNOW` otherwise) are
     in `SYSTEM_PROMPT`, sent with every completion, not repeated here.
@@ -1098,13 +1124,30 @@ def draft_prompt(question: str, table_block: str, fenced: str) -> str:
     return f"QUESTION: {question}\n\n{table_block}\n\n{fenced}"
 
 
+def table_note(regions: int, period: int | None, *, ranked: bool, eu_only: bool = False) -> str:
+    """The sentence above the prompt table: what its rows are and are not.
+
+    One wording for the API and the Streamlit tab. Without a population there is
+    no share, so the rows keep file order and the note must not claim a ranking.
+    """
+    scope = f"{regions} {'EU-27 ' if eu_only else ''}regions"
+    return (
+        (f"TABLE NOTE: the most exposed of {scope}" if ranked
+         else f"TABLE NOTE: rows from {scope}, in file order")
+        + (f" at the 1-in-{period} year return period" if period else "")
+        + (", ranked by the share of their own population exposed" if ranked else "")
+        + ". This is an extract, not the whole table: do not state a European total "
+        "or a count of regions from it."
+    )
+
+
 def fit_prompt_table(df, head: str, fenced: str):
     """`df` flattened and cut to the rows that fit what is left of the budget.
 
     `head` is everything `draft_prompt` puts before the table rows (the QUESTION
     line and the table's own header), `fenced` the passages; the 2 is the blank
-    line between table and sources. One computation for the API, the Streamlit
-    tab and the workflow graph: past the budget Groq answers 413 and the draft
+    line between table and sources. One computation for the API and the
+    Streamlit tab: past the budget Groq answers 413 and the draft
     falls to the local model, which cuts the prompt without saying so. Rows are
     kept in the order given, so pass them ranked.
     """

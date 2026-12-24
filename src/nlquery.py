@@ -48,8 +48,8 @@ the table stays queryable with no key and no local model.
 from __future__ import annotations
 
 import json
-import math
 import re
+import sys
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -274,9 +274,10 @@ def queryable(df: pd.DataFrame) -> dict[str, str]:
 
 
 def _is_number(value: object) -> bool:
-    # bool is an int subclass in Python, and `True` is not a population.
+    # bool is an int subclass in Python, and `True` is not a population. The bounds
+    # refuse NaN, infinity and an int too large to compare with a float column.
     return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value))
+            and -sys.float_info.max <= value <= sys.float_info.max)
 
 
 def _check_value(column: str, kind: str, op: str, value: object) -> None:
@@ -345,7 +346,7 @@ def validate(spec: object, df: pd.DataFrame) -> dict:
                             "so a query covers exactly one period - use the "
                             "'return_period' key")
         op = item["op"]
-        if op not in OPERATORS:
+        if not isinstance(op, str) or op not in OPERATORS:
             raise SpecError(f"unknown operator {op!r}; allowed: {sorted(OPERATORS)}")
         value = item.get("value")
         _check_value(column, kinds[column], op, value)
@@ -460,38 +461,54 @@ _PERIOD_PATTERNS = (
     # Singular only: "100-year flood" names a period, "in the next 10 years" does not.
     r"\b(\d+)[\s-]*(?:year|yr)\b(?![\s-]*(?:old|plan))",
     r"\breturn period of (\d+)\b",
-    r"\b1[\s-]*in[\s-]*(\d+)\b",
+    # With spaces it may be a share ("1 in 3 residents"), so a flood word must follow;
+    # `_BARE_PERIOD` reads the form without one.
+    r"\b1-in-(\d+)\b",
+    r"\b1\s+in\s+(\d+)\b"
+    r"(?=(?:\s+(?:river|annual|coastal|flash))?[\s-]+(?:years?|yrs?|flood(?:s|ing|ed)?"
+    r"|events?|scenarios?|return|chance|AEP|(?:exceedance\s+)?probability)\b)",
     r"\bRP[\s-]*(\d+)\b",
-    r"\bT\s*=?\s*(\d+)\b",
+    r"\bT(?:\s*=\s*)?(\d+)\b",
 )
 
 
-def named_periods(question: str) -> list[int]:
-    """The return periods the question names, in order, without repeats."""
-    found: list[int] = []
-    for pattern in _PERIOD_PATTERNS:
-        for match in re.finditer(pattern, question, re.IGNORECASE):
-            years = int(match.group(1))
-            if years not in found:
-                found.append(years)
-    return found
+#: "1 in 100" with no flood word: read as a period only when the table has that one, and
+#: "at" comes before or nothing it could be a share of follows ("1 in 10 citizens").
+_BARE_PERIOD = (
+    r"(?:\bat\s+(?:a\s+|the\s+)?1\s+in\s+(\d+)\b"
+    r"|\b1\s+in\s+(\d+)\b(?=\s*(?:[?.,;:!)]|$|(?:which|how|where|what|who)\b)))")
+
+
+def named_periods(question: str, df: pd.DataFrame) -> list[int]:
+    """The return periods the question names, without repeats. `df` says which exist."""
+    held = set(df["return_period"].dropna()) if "return_period" in df.columns else set()
+    found = [int(m.group(1)) for pattern in _PERIOD_PATTERNS
+             for m in re.finditer(pattern, question, re.IGNORECASE)]
+    bare = [int(m.group(1) or m.group(2))
+            for m in re.finditer(_BARE_PERIOD, question, re.IGNORECASE)]
+    found += [years for years in bare if years in held]
+    return list(dict.fromkeys(found))
 
 
 def _country_codes(question: str, df: pd.DataFrame) -> list[str]:
     """The countries of the table that the question names, by code or by English name.
 
     Codes are matched in capitals only ("BE", not the English word "be"); names
-    in any case. Only a country the table holds counts, so a question about
-    Norway names none. Names come from the EU-27 list the kit already carries.
+    in any case. Only a country the table holds counts. Names come from the
+    table's own `country_name`, so Norway is recognised like a Member State; a
+    table without that column falls back to the EU-27 list.
     """
-    from src.policy_tool import EU27_NAMES
+    if {"country", "country_name"} <= set(df.columns):
+        names = dict(df[["country", "country_name"]].dropna().astype(str).drop_duplicates().values)
+    else:
+        from src.policy_tool import EU27_NAMES as names
 
     held = (set(df["country"].dropna().astype(str)) if "country" in df.columns
             else {str(v)[:2].upper() for v in df[region_key(df)].dropna()})
     found = [code for code in sorted(held)
              if re.search(rf"\b{re.escape(code)}\b", question)
-             or (code in EU27_NAMES
-                 and re.search(rf"\b{re.escape(EU27_NAMES[code])}\b", question, re.IGNORECASE))]
+             or (code in names
+                 and re.search(rf"\b{re.escape(names[code])}\b", question, re.IGNORECASE))]
     return found
 
 
@@ -511,7 +528,7 @@ def _question_notes(question: str, df: pd.DataFrame, answer: "Answer") -> list[s
             f"The question names {', '.join(countries)}, but no filter restricts the "
             "answer by country or region id: the rows may cover other countries. "
             "Ask again, or send the spec yourself.")
-    named = named_periods(question)
+    named = named_periods(question, df)
     if len(named) > 1:
         notes.append(
             f"The question names several return periods ({', '.join(map(str, named))}); "
@@ -624,8 +641,8 @@ def parse(text: str | None) -> object:
         raise SpecError("the model did not return a JSON object")
     try:
         return json.loads(body[start:end + 1])
-    except json.JSONDecodeError as exc:
-        raise SpecError(f"the model's query spec is not valid JSON ({exc.msg})") from exc
+    except ValueError as exc:  # JSONDecodeError, or an integer too long to convert
+        raise SpecError(f"the query spec is not valid JSON ({getattr(exc, 'msg', exc)})") from exc
 
 
 def ask(question: str, df: pd.DataFrame, *, default_return_period: int | None = None) -> Answer:
@@ -645,7 +662,7 @@ def ask(question: str, df: pd.DataFrame, *, default_return_period: int | None = 
     # The model chose the period; the question may have named a different one.
     # Said beside the rows rather than corrected, because the reading of the
     # question is the human's to settle.
-    named = named_periods(question)
+    named = named_periods(question, df)
     if named and answer.return_period is not None and answer.return_period not in named:
         answer.notes.append(
             f"The question names the 1-in-{' / 1-in-'.join(map(str, named))} year "

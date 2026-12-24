@@ -813,13 +813,12 @@ def test_fence_escapes_the_origin_attribute():
     assert "<system>" not in fenced
 
 
-def test_no_real_key_or_tracing_flag_survives_into_a_test():
+def test_no_real_key_survives_into_a_test():
     """`tests/conftest.py` clears them for every test: a `.env` holding real
-    Groq keys and `LANGSMITH_TRACING=true` must not reach any test."""
+    provider keys must not reach any test."""
     import os
 
-    leaked = [n for n in (*rag.GROQ_KEY_VARS, "ANTHROPIC_API_KEY", "LANGSMITH_TRACING",
-                          "LANGSMITH_API_KEY") if os.environ.get(n)]
+    leaked = [n for n in (*rag.GROQ_KEY_VARS, "ANTHROPIC_API_KEY") if os.environ.get(n)]
     assert leaked == []
 
 
@@ -1078,3 +1077,53 @@ def test_a_claim_that_merely_contains_the_phrase_is_still_uncited():
 def test_the_verdict_names_client_supplied_sources_when_they_were_checked():
     check = rag.verify("Article 7 applies [S1].", [ART7])
     assert "supplied by the client" in rag.verdict_line(check)
+
+
+def test_a_number_no_source_states_is_not_supported_by_a_fragment_of_one():
+    """A section number is not a decimal, and part of a grouped number is not a number."""
+    assert rag.unsupported_numbers("It is 42.1 m [S1].", [{"text": "See section 4.2.1."}]) == ["42.1"]
+    passages = [{"text": "In total 1,234.5 ha."}]
+    assert rag.unsupported_numbers("It is 234.5 ha [S1].", passages) == ["234.5"]
+    assert rag.unsupported_numbers("It is 1234.5 ha [S1].", passages) == []
+    # In a TOON row the same characters are two cells.
+    assert rag.unsupported_numbers("It is 234.5 [S1].", [], "x[1]{a,b}:\n  1,234.5") == []
+
+
+def test_an_unreadable_pdf_does_not_take_the_corpus_down(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(rag, "_INDEX", None)
+    (tmp_path / "broken.pdf").write_bytes(b"%PDF-1.4 not really")
+    (tmp_path / "good.txt").write_text("Member States assess flood risk.", encoding="utf-8")
+    assert [p.source for p in rag.load_index(tmp_path).passages] == ["good.txt"]
+    assert "broken.pdf" in caplog.text
+
+
+def test_the_year_of_a_dotted_date_supports_the_year_alone():
+    passages = [{"text": "Les inondations du 14.07.2021."}]
+    assert rag.unsupported_numbers("It was in 2021 [S1].", passages) == []
+    assert rag.unsupported_numbers("It was in 2022 [S1].", passages) == ["2022"]
+
+
+@pytest.mark.parametrize("groq, ollama", [
+    ({"choices": None}, {"message": None}),
+    ({"choices": [{"message": None}]}, {"message": None}),
+])
+def test_a_malformed_reply_is_an_empty_completion_not_a_bug(monkeypatch, transcript, groq, ollama):
+    """A TypeError here would be reported as a bug of ours and skip the fallback."""
+    urls, replies = transcript
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_x")
+    replies["api.groq.com"], replies["localhost"] = _Response(payload=groq), _Response(payload=ollama)
+    with pytest.raises(rag.EmptyCompletion):
+        rag.complete_with_provider("prompt")
+    assert urls == [GROQ_URL, OLLAMA_URL]
+
+
+def test_a_comma_list_of_articles_is_several_numbers():
+    listed = [{"text": "Articles 101,102 apply."}]
+    assert rag.unsupported_numbers("Article 101 and Article 102 [S1].", listed) == []
+    for written in ("Arts 101,102", "Art. 101,102", "Article 101,102", "Artikel 101,102"):
+        assert rag.unsupported_numbers("It is 101 [S1].", [{"text": written}]) == [], written
+    page = [{"text": "On page 26,000 residents."}]
+    assert rag.unsupported_numbers("26000 people [S1].", page) == []
+    counted = [{"text": "In total 101,102 residents."}]
+    assert rag.unsupported_numbers("It is 101,102 [S1].", counted) == []
+    assert rag.unsupported_numbers("It is 101 [S1].", counted) == ["101"]

@@ -157,6 +157,9 @@ def test_the_three_belgian_languages_are_offered():
     ("Exposure rose 16.9% [S1].", "L'exposition a augmenté de 169 % [S1].", "decimal point moved"),
     ("About 1.2 million people [S1].", "Environ 1,2 milliard de personnes [S1].", "scale word"),
     ("Hainaut should not be prioritised [S1].", "Le Hainaut doit être priorisé [S1].", "negations"),
+    ("It does not cover Namur; zero exposure [S1].", "Il couvre Namur ; exposition nulle [S1].", "negations"),
+    ("About 1234.567 km [S1].", "Environ 1234567 km [S1].", "decimal point moved"),
+    ("About 1234.567 km [S1].", "Environ 1 234 567 km [S1].", "decimal point moved"),
 ])
 def test_a_meaning_change_that_keeps_the_digits_is_refused(monkeypatch, src, out, why):
     monkeypatch.setattr(translate, "complete", _model(out))
@@ -183,6 +186,13 @@ def test_a_meaning_change_that_keeps_the_digits_is_refused(monkeypatch, src, out
     ("Only Hainaut is exposed [S1].", "Seul le Hainaut n'est exposé qu'en partie [S1].", "fr"),
     ("This is not only a river risk [S1].", "Ce n'est pas seulement un risque fluvial [S1].", "fr"),
     ("Regulation No. 1293/2013 applies [S1].", "Le règlement n° 1293/2013 s'applique [S1].", "fr"),
+    ("About 1234.5 km [S1].", "Environ 1 234,5 km [S1].", "fr"),
+    ("Zero exposure was found [S1].", "Une exposition nulle a été trouvée [S1].", "fr"),
+    ("Zero exposure was found [S1].", "Zéro exposition a été trouvée [S1].", "fr"),
+    ("Zero exposure was found [S1].", "Er werd nul blootstelling gevonden [S1].", "nl"),
+    ("Zero cases, no risk [S1].", "Zéro cas, risque nul [S1].", "fr"),
+    ("There is no risk [S1].", "Le risque est nul [S1].", "fr"),
+    ("The n value is high here [S1].", "La valeur n est élevée ici [S1].", "fr"),
 ])
 def test_a_faithful_translation_still_passes(monkeypatch, src, out, language):
     monkeypatch.setattr(translate, "complete", _model(out))
@@ -256,3 +266,20 @@ def test_a_translation_of_the_wrong_size_is_refused(monkeypatch):
     monkeypatch.setattr(translate, "complete", _model("Voir ci-dessus."))
     with pytest.raises(translate.TranslationFailed, match="times the length"):
         translate.translate(long_source, "fr")
+
+
+def test_null_values_translated_as_valeurs_nulles_add_no_negation():
+    """English "null" is no negation, and its French rendering is spelled like one."""
+    source = "Rows with null values are not counted [S1]."
+    translate.check(source, "Les lignes à valeurs nulles ne sont pas comptées [S1].", "fr")
+    with pytest.raises(translate.TranslationFailed, match="negations changed"):
+        translate.check(source, "Les lignes à valeurs nulles sont comptées [S1].", "fr")
+
+
+@pytest.mark.parametrize("source, translated", [
+    ("The share is non-zero [S1].", "La part est nulle [S1]."),
+    ("The share is zero [S1].", "La part est non nulle [S1]."),
+])
+def test_a_reversed_zero_is_refused(source, translated):
+    with pytest.raises(translate.TranslationFailed, match="negations"):
+        translate.check(source, translated, "fr")

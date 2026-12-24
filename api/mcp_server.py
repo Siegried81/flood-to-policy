@@ -11,7 +11,7 @@ below are shaped around what a policy analyst ASKS, not around the tables:
 - `find_policy_evidence`  "what does the legislation say about X?"
 
 Each one does its chaining server-side and returns a small table, so the agent
-makes one call and reads a few hundred tokens instead of a few tens of thousands.
+makes one call instead of a chain.
 
 Why TOON, flattened first. Every answer goes through `flatten` then `to_toon`
 (src/toon_io.py): nested values become `parent_child` columns and geometry is
@@ -33,6 +33,7 @@ Run (stdio, for Claude Desktop / Claude Code / any MCP client):
 from __future__ import annotations
 
 import functools
+import re
 import sys
 from pathlib import Path
 
@@ -50,6 +51,16 @@ from src.toon_io import flatten, to_toon  # noqa: E402
 # more regions should narrow by country, not page through the whole continent.
 MAX_RANKED = 50
 MAX_PROFILED = 10
+# What a profile shows of the ~200 context columns: future river discharge, built-up
+# surface, population behind defences, hospitals and schools, shared basins, declared
+# risk areas. `ensemble_members` travels with the change: one member is not a projection.
+PROFILE_CONTEXT = re.compile(
+    r"(nuts_id|lau_id"
+    r"|change_pct_ensemble_(median|min|max)_.+|ensemble_(members|(robust|agrees)_on_sign)_.+"
+    r"|exposed_built_m2_rp\d+|built_share_exposed_rp\d+|residual_exposed_pop_rp100"
+    r"|(hospitals|schools)_(total|flooded_rp100)"
+    r"|shared_basin_share|shared_with|apsfr_(share|country_reported))"
+)
 MAX_PASSAGES = rag.MAX_PASSAGES  # one cap, shared with the JSON API
 # A passage is trimmed, not dropped: the citation (source + ordinal) is what the
 # agent must quote, and 600 characters is enough to judge relevance.
@@ -104,12 +115,14 @@ def _header(**facts) -> str:
 
 @_tool
 def rank_regions(top_n: int = 10, return_period: int | None = None,
-                 country: str | None = None) -> str:
+                 country: str | None = None, eu_only: bool = False) -> str:
     """Rank regions by the share of their population in the flood extent.
 
     Use this first, to decide where to look. Returns one row per region for ONE
     return period (the rarest when none is given; the header says which).
-    `country` is a 2-letter NUTS prefix such as "BE" or "DE".
+    `country` is a 2-letter NUTS prefix such as "BE" or "DE". The table also holds
+    EFTA and candidate countries: set `eu_only` for a question about the EU, whose
+    published totals cover the 27 Member States.
     """
     df = main._table()
     key = main._region_key(df)
@@ -128,6 +141,11 @@ def rank_regions(top_n: int = 10, return_period: int | None = None,
             raise ToolError(f"{what} {prefix!r}. Country prefixes in the table: "
                             f"{', '.join(known_codes)}. Greece is EL in NUTS.")
         df = df[ids.str.startswith(prefix)]
+    if eu_only:
+        df = df[df[key].astype(str).str[:2].str.upper().isin(main.EU27)]
+        if country and df.empty:
+            raise ToolError(f"{prefix} is not one of the 27 Member States; "
+                            "drop eu_only to rank its regions.")
     df = nlquery.with_share(df)
     # Share when we have it, absolute count otherwise - and the header says which,
     # because the two rankings answer different questions.
@@ -137,7 +155,8 @@ def rank_regions(top_n: int = 10, return_period: int | None = None,
     columns = [key, *(c for c in RANK_COLUMNS if c in top.columns)]
     return "\n".join([
         _header(return_period=period, defaulted=defaulted, ranked_by=by,
-                regions_considered=len(df), country=country),
+                regions_considered=len(df), country=country,
+                scope="EU-27" if eu_only else None),
         to_toon(flatten(top[columns]), "regions"),
     ])
 
@@ -147,8 +166,9 @@ def profile_regions(region_ids: list[str]) -> str:
     """Everything known about a few regions, side by side, to profile or compare them.
 
     Returns their exposure at EVERY return period (one row per region per period)
-    and, when it has been built, their context: future river discharge, exposed
-    built-up surface, shared basins. Up to 10 region ids (NUTS3 codes).
+    and, when it has been built, the main context columns: future river discharge,
+    exposed built-up surface, population behind defences, hospitals and schools,
+    shared basins, declared risk areas. Up to 10 region ids (NUTS3 codes).
     """
     # Deduplicated, so a repeated id is not counted twice in `regions=`.
     wanted = list(dict.fromkeys(r.strip().upper() for r in region_ids if r.strip()))
@@ -179,8 +199,9 @@ def profile_regions(region_ids: list[str]) -> str:
     if main.CONTEXT.exists():
         ctx = main._context()
         ctx_key = main._region_key(ctx)
+        shown = [c for c in ctx.columns if PROFILE_CONTEXT.fullmatch(c)]
         parts.append(to_toon(
-            flatten(ctx[ctx[ctx_key].astype(str).str.upper().isin(wanted)]), "context"))
+            flatten(ctx.loc[ctx[ctx_key].astype(str).str.upper().isin(wanted), shown]), "context"))
     return "\n".join(parts)
 
 
