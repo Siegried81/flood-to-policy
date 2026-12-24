@@ -30,10 +30,11 @@ jobs:
     steps:
       # lfs: the Team 9 browser tests open web/public/team9/flood_map.html, which is
       # stored in Git LFS (a pointer file is skipped, not tested).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
+          persist-credentials: false
           lfs: true
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -54,10 +55,11 @@ jobs:
     steps:
       # lfs: the build ships web/public/team9/flood_map.html, which is in Git LFS;
       # without it the bundle carries a 130-byte pointer instead of the map.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
+          persist-credentials: false
           lfs: true
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: "22"
           cache: npm
@@ -69,7 +71,9 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
       - run: docker build --target app -t flood-to-policy:ci .
       - run: docker run --rm flood-to-policy:ci python -c "import rasterio, pyogrio, rasterstats, tiktoken; print('native stack loads')"
       # With no data in the image the readiness script must report BLOCKED and exit 1.
