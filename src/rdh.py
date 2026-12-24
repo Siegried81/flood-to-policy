@@ -198,7 +198,11 @@ def items(
         except ValueError as exc:
             raise RdhUnavailable(f"{collection}: response was not JSON") from exc
 
-        features = payload.get("features", [])
+        # An error message can come back as JSON under HTTP 200. Read as "no
+        # rows", it would be cached as a loss of zero for good.
+        if not isinstance(payload, dict) or "features" not in payload:
+            raise RdhUnavailable(f"{collection}: the JSON answer has no `features` key")
+        features = payload["features"]
         rows.extend(f.get("properties", {}) for f in features)
         matched = payload.get("numberMatched")
         if not features or (matched is not None and len(rows) >= matched):

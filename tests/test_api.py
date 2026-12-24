@@ -13,6 +13,7 @@ never reads the corpus off disk.
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pandas as pd
@@ -628,9 +629,8 @@ def test_the_draft_panel_runs_one_request_at_a_time():
 
 
 def test_no_table_is_a_404_that_says_how_to_build_one(tmp_path, monkeypatch):
-    """The 404 has to name something the reader can RUN. It used to name the
-    function `exposure_by_return_period`, which is a library call and not how the
-    file is produced; the runnable answer is the script."""
+    """The 404 has to name something the reader can RUN: the script that writes
+    the file, not a library function."""
     monkeypatch.setattr(api, "EXPOSURE", tmp_path / "absent.parquet")
     response = TestClient(app).get("/api/exposure")
     assert response.status_code == 404
@@ -1371,3 +1371,74 @@ def test_the_react_app_wires_passage_search_before_the_draft():
     assert 'import { search } from "../api.js";' in panel
     assert "await search(question, 5)" in panel
     assert "result?.refused" in panel
+
+
+# --- the draft reads the countries on screen ------------------------------------------
+
+def test_a_draft_can_be_limited_to_the_eu27(frozen, monkeypatch):
+    """React has an EU-27 switch, and the same question must be drafted from the
+    same rows as in Streamlit."""
+    frozen(_two_scope_table())
+    seen = _stub_model(monkeypatch)
+    ask = {"question": "flood risk plans?", "return_period": 100}
+    body = TestClient(app).post("/api/draft", json={**ask, "eu_only": True}).json()
+    assert body["eu_only"] is True and body["prompt_rows"] == 2
+    assert "RS110" not in seen["prompt"] and "of 2 EU-27 regions" in seen["prompt"]
+
+    body = TestClient(app).post("/api/draft", json=ask).json()
+    assert body["eu_only"] is False and body["prompt_rows"] == 3
+    assert "RS110" in seen["prompt"] and "of 3 regions" in seen["prompt"]
+
+
+def test_an_eu27_draft_over_a_table_without_countries_is_refused(frozen, monkeypatch):
+    frozen(_two_scope_table().drop(columns="country"))
+    _stub_model(monkeypatch)
+    response = TestClient(app).post(
+        "/api/draft", json={"question": "flood risk plans?", "eu_only": True})
+    assert response.status_code == 400 and "country" in response.json()["detail"]
+
+
+def test_react_sends_its_scope_with_the_draft():
+    web = Path(api.ROOT) / "web" / "src"
+    assert 'euOnly={scope === "EU-27" && (!exposure || hasScope)}' in (web / "EuropeView.jsx").read_text(encoding="utf-8")
+    assert "requestDraft(question, returnPeriod, euOnly)" in (
+        web / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    assert "eu_only: euOnly" in (web / "api.js").read_text(encoding="utf-8")
+
+
+# --- the page does not wait for the corpus --------------------------------------------
+
+def test_meta_answers_while_the_corpus_is_being_read(client, monkeypatch):
+    """Reading every PDF takes about 16 s, too long for a page to wait on one
+    count. The server reads them as it starts, and says null until it is done."""
+    started, release = threading.Event(), threading.Event()
+
+    def slow(path):
+        started.set()
+        assert release.wait(30)
+        return "Member States shall prepare flood risk plans."
+
+    monkeypatch.setattr(api.rag, "_INDEX", None)
+    monkeypatch.setattr(api.rag, "_read", slow)
+    folder = Path(api.EXPOSURE).parent / "raw" / "scrape"
+    folder.mkdir(parents=True)
+    (folder / "law.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(api.rag, "DATA", folder.parent.parent)
+    try:
+        with TestClient(app) as live:  # `with` runs the startup, a bare client does not
+            assert started.wait(30)
+            assert live.get("/api/meta").json()["corpus_passages"] is None
+            release.set()
+            assert len(api.rag.load_index().passages) == 1  # waits for the same build
+            assert live.get("/api/meta").json()["corpus_passages"] == 1
+    finally:
+        release.set()
+
+
+def test_large_answers_are_compressed_for_a_browser_that_accepts_it(client) -> None:
+    # The schema: the test tables are under the 1 kB below which nothing is compressed.
+    packed = client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})
+    plain = client.get("/openapi.json", headers={"Accept-Encoding": "identity"})
+    assert packed.headers["content-encoding"] == "gzip"
+    assert "content-encoding" not in plain.headers
+    assert packed.json() == plain.json()

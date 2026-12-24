@@ -117,6 +117,17 @@ def _part_path(
     tag = f"rp{return_period}_{mode}_d{min_depth_m}_{masks_tag}" + ("_prot" if protected else "")
     return PARTS / f"{tag}.parquet"
 
+
+def _newer_inputs(parked: Path, inputs: list[Path]) -> list[str]:
+    """Names of the inputs modified after a parked period was built.
+
+    The part name does not say which files it was read from. A warning and not a
+    rebuild: fetching an identical file again also moves its date, and a full
+    pass takes hours.
+    """
+    built = parked.stat().st_mtime
+    return [path.name for path in inputs if path.exists() and path.stat().st_mtime > built]
+
 #: `Europe_RP100_filled_depth.tif` -> 100. The directory also holds the two
 #: masks below, which are flags rather than scenarios and must not become return
 #: periods.
@@ -695,6 +706,13 @@ def main() -> int:
         if parked.exists() and not args.rebuild:
             frames.append(pd.read_parquet(parked))
             print(f"  RP{return_period} already built, reusing {parked.name}", flush=True)
+            inputs = [Path(paths[return_period]), POP_ZIP, BOUNDARIES, *(HAZARD_DIR / m for m in masks)]
+            if protection:
+                inputs.append(PROTECTION_ZIP)
+            newer = _newer_inputs(parked, inputs)
+            if newer:
+                print(f"  WARNING: {', '.join(newer)} changed after RP{return_period} was "
+                      f"built; use --rebuild if the content is different", flush=True)
             continue
         started = time.monotonic()
         print(f"  RP{return_period}", flush=True)

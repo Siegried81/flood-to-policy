@@ -77,11 +77,6 @@ DEFAULT_REF_PERIOD = "1991-2020"
 LEVEL_OWN = "NUTS3"
 LEVEL_PARENT = "NUTS2, applied to its NUTS3 children"
 
-#: Dimensions the ECDE product user guide names (section 2.4.3). Any other
-#: dimension of a regional file is the region dimension.
-_KNOWN_DIMS = {"gwl", "ref_period", "quantile", "scenario", "avg_period", "time",
-               "month", "clim_period", "stat", "lat", "lon", "latitude", "longitude",
-               "hydrological_model", "model", "bnds", "nv"}
 _NUTS = re.compile(r"^[A-Z]{2}[0-9A-Z]{0,3}$")
 
 

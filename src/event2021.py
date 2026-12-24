@@ -360,9 +360,6 @@ FACILITY_CLASSES = {
     "2302": "power_plant", "23027": "power_substation",
     "2214": "power_line", "2224": "power_line", "2152": "dam",
 }
-#: Which side of the observed extent a feature is on. A delineation drawn by
-#: radar stops at walls, so `near` (within NEAR_OBSERVED_M) is the sensitivity.
-INFRA_SCOPES = ("aoi", "observed", "near")
 
 
 def info_class(info, classes: dict[str, str], default: str | None = "other") -> str | None:

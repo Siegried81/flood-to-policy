@@ -106,7 +106,6 @@ def read_with_provenance(cache_dir, manifest, group):
 
 
 # --------------------------------------------------------------------------- selection rules
-TYPE_LABELS = {"school": "School", "sports_hall": "Sports hall", "community_centre": "Community centre"}
 LIFECYCLE_PREFIXES = ("disused:", "abandoned:", "demolished:", "razed:", "removed:", "was:", "construction:")
 
 

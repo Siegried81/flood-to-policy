@@ -31,10 +31,14 @@ permissions:
   packages: write
   actions: read     # the tag gate lists the tests runs of the tagged commit
 
-# A newer push to the same ref makes the running publish obsolete.
+# A newer publish on the same ref makes the running one obsolete. A `tests` run that
+# failed, or that a pull request started, publishes nothing, so it must not cancel one.
 concurrency:
   group: publish-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: >-
+    ${{ github.event_name != 'workflow_run' || (
+    github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push') }}
 
 jobs:
   publish:
@@ -100,6 +104,13 @@ jobs:
       # Tags, as on official images: `latest` + exact version + major version,
       # plus the short commit SHA so any image traces back to its code.
       # The Docker Hub line renders empty (and is ignored) without the secret.
+      # The SHA is read from the checkout: `type=sha` takes github.sha, which under
+      # workflow_run is main's latest commit, not the tested one that is built.
+      - id: commit
+        run: |
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - id: meta
         uses: docker/metadata-action@v6
         with:
@@ -108,9 +119,11 @@ jobs:
             ${{ env.DOCKERHUB_USERNAME != '' && format('docker.io/{0}/{1}', env.DOCKERHUB_USERNAME, matrix.image) || '' }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short
+            type=raw,value=sha-${{ steps.commit.outputs.short }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.full }}
 
       # Build once and load it locally, so the smoke test runs on the exact
       # image that gets pushed: never publish an image nobody has started.

@@ -21,7 +21,8 @@ nested, so there is no figure that spans them. The region identifier and the
 return period are therefore picked once for the whole page: the map and the
 vulnerability ranking are then answers about the same flood, and both say which.
 
-Run: `streamlit run app/streamlit_app.py`
+Run: `streamlit run app/streamlit_app.py --server.address 127.0.0.1` (without the
+address Streamlit listens on every network interface, and approving needs no token)
 """
 
 from __future__ import annotations
@@ -1061,15 +1062,21 @@ with ask_tab:
         st.info(HOSTED_REFUSAL.format(what="Asking in free text") + " The spec route above still works.")
     ask_run_question = st.button("Ask", disabled=not ask_question or hosted())
 
+    # Every period (a question may name another one than `chosen`), but only the
+    # countries in scope, or "the top ten" would hold regions the page leaves out.
+    ask_table = exposure[exposure["country"].isin(EU27)] if eu_only else exposure
+    if eu_only:
+        st.caption("Answers cover the EU-27 only, as chosen at the top of the page.")
+
     ask_answer = None
     try:
         if ask_run_question and ask_question and not hosted():
             # `chosen`, so a question that names no period is answered for the
             # flood on screen rather than for whichever one the module defaults to.
-            ask_answer = nlquery.ask(ask_question, exposure, default_return_period=chosen)
+            ask_answer = nlquery.ask(ask_question, ask_table, default_return_period=chosen)
         elif ask_run_spec:
             ask_answer = nlquery.execute(
-                exposure, nlquery.parse(ask_spec_text), default_return_period=chosen
+                ask_table, nlquery.parse(ask_spec_text), default_return_period=chosen
             )
     except nlquery.SpecError as exc:
         st.error(f"**Query refused.** {exc}")

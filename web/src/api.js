@@ -116,9 +116,9 @@ export const search = (q, k = 5) =>
   request(`/api/search?q=${encodeURIComponent(q)}&k=${k}`);
 
 // The period on screen travels with the question, so the model reads the scenario
-// the reader is looking at.
-export const draft = (question, returnPeriod) =>
-  post("/api/draft", { question, return_period: returnPeriod ?? null });
+// the reader is looking at. So does the EU-27 choice.
+export const draft = (question, returnPeriod, euOnly) =>
+  post("/api/draft", { question, return_period: returnPeriod ?? null, eu_only: euOnly });
 
 // Fetched rather than hardcoded in the panel: the list lives in
 // `src/translate.py`, and a copy in the client would drift the moment a language

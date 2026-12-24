@@ -433,19 +433,3 @@ def build_graph(checkpointer=None):
 
         checkpointer = MemorySaver()
     return graph.compile(checkpointer=checkpointer)
-
-
-def run(question: str, exposure: list[dict], thread_id: str = "brief-1") -> dict:
-    """Run until the approval gate, then return what the human must decide on.
-
-    A refused question stops at the same gate with `refused: True` and a draft
-    that states the refusal, so there is one place to look and one place to
-    decide - but it gets there without a single model call.
-
-    Returns the interrupt payload rather than a finished section: the caller - the
-    Streamlit app, or you at 14:00 on Friday - shows it, takes a decision, and
-    resumes the graph with `Command(resume=...)`.
-    """
-    app = build_graph()
-    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
-    return app.invoke({"question": question, "exposure": exposure}, config)

@@ -89,5 +89,3 @@ app.invoke(Command(resume="approve"), config)   # or resume with the edited text
 and refuses rows that mix return periods. The whole table would be about 1.6 million
 characters: Groq answers 413 and the Ollama fallback drops the start of the prompt
 without saying so.
-
-`run()` is the one-shot form of the first call; it cannot be resumed.
