@@ -264,7 +264,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: ollama
-          image: ollama/ollama:0.40.17   # pinned, as in docker-compose.yml
+          image: ollama/ollama:0.40.25   # pinned, as in docker-compose.yml
           env:
             - name: HOME
               value: /home/ollama
