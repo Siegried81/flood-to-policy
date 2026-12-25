@@ -670,7 +670,7 @@ def _stubbed_model(monkeypatch, reply):
         seen["prompt"] = prompt
         if isinstance(reply, Exception):
             raise reply
-        return reply
+        return rag.Completion(reply, "ollama", "groq rate-limited the request")
 
     monkeypatch.setattr(
         rag, "search",
@@ -678,7 +678,7 @@ def _stubbed_model(monkeypatch, reply):
             {"text": "Flood risk management plans.", "source": "dir.html", "score": 9.0}
         ],
     )
-    monkeypatch.setattr(rag, "complete", complete)
+    monkeypatch.setattr(rag, "complete_with_provider", complete)
     yield seen
 
 
@@ -796,7 +796,7 @@ def test_the_draft_survives_a_context_table_being_present(monkeypatch):
 
 
 def test_an_empty_completion_is_reported_rather_than_verified(monkeypatch):
-    """A provider can answer with no text; `rag.complete` raises, and the page
+    """A provider can answer with no text; `rag.complete_with_provider` raises, and the page
     says so instead of showing a traceback or an empty draft to approve."""
     table = _nested_table()
     with _frozen(table), _stubbed_model(monkeypatch, rag.EmptyCompletion("no text")):
@@ -830,7 +830,8 @@ def test_a_failed_new_draft_does_not_leave_the_earlier_one_approvable(monkeypatc
     with _frozen(table), _stubbed_model(monkeypatch, "Flood risk plans matter [S1]."):
         app_test = _ask(table)
         assert [b for b in app_test.button if b.label == "Approve for the brief"]
-        monkeypatch.setattr(rag, "complete", lambda *a, **k: (_ for _ in ()).throw(
+        assert "Written by: ollama. Fallback: groq rate-limited" in _texts(app_test)
+        monkeypatch.setattr(rag, "complete_with_provider", lambda *a, **k: (_ for _ in ()).throw(
             rag.TruncatedCompletion("cut at the token limit")))
         box = next(t for t in app_test.text_input if "decision-maker" in t.label)
         box.set_value("a different question?").run()
@@ -956,7 +957,7 @@ def test_a_silent_corpus_refuses_before_any_model_call(monkeypatch):
     called = []
     table = _nested_table()
     monkeypatch.setattr(rag, "search", lambda q, k=5: [])
-    monkeypatch.setattr(rag, "complete", lambda *a, **k: called.append(1))
+    monkeypatch.setattr(rag, "complete_with_provider", lambda *a, **k: called.append(1))
 
     with _frozen(table):
         app_test = AppTest.from_file(str(APP), default_timeout=60).run()
@@ -1515,7 +1516,7 @@ def test_the_hosted_demo_disables_draft_translate_approve_and_free_text_ask(monk
     called = []
     monkeypatch.setenv("HOSTED", "1")
     monkeypatch.setattr(rag, "search", lambda q, k=5: called.append("search") or [])
-    monkeypatch.setattr(rag, "complete", lambda *a, **k: called.append("complete"))
+    monkeypatch.setattr(rag, "complete_with_provider", lambda *a, **k: called.append("complete"))
     with _frozen(_nested_table()):
         app_test = AppTest.from_file(str(APP), default_timeout=60).run()
         box = next(t for t in app_test.text_input if "decision-maker" in t.label)

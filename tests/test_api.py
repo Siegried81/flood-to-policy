@@ -5,7 +5,7 @@ like a number: a total summed over nested return periods, a ranking built on a
 period nobody chose, a polygon reaching the prompt, and a provider's empty turn
 arriving as a 500. Every one of them was reachable with no error anywhere.
 
-No network: `rag.complete` and `rag.search` are monkeypatched in every test that
+No network: `rag.complete_with_provider` and `rag.search` are monkeypatched in every test that
 touches them, and `rag.load_index` is stubbed out of `/api/meta` so the suite
 never reads the corpus off disk.
 """
@@ -325,13 +325,13 @@ def _stub_model(monkeypatch, reply="A sentence about flooding [S1]."):
         seen["prompt"] = prompt
         if isinstance(reply, Exception):
             raise reply
-        return reply
+        return api.rag.Completion(reply, "groq")
 
     monkeypatch.setattr(
         api.rag, "search",
         lambda q, k=5: [{"text": "Flood risk management plans.", "source": "dir.html", "score": 9.0}],
     )
-    monkeypatch.setattr(api.rag, "complete", complete)
+    monkeypatch.setattr(api.rag, "complete_with_provider", complete)
     return seen
 
 
@@ -434,7 +434,7 @@ def test_the_token_report_describes_the_table_actually_sent(client, frozen, monk
 def test_a_silent_corpus_refuses_before_any_model_call(client, monkeypatch):
     called = []
     monkeypatch.setattr(api.rag, "search", lambda q, k=5: [])
-    monkeypatch.setattr(api.rag, "complete", lambda *a, **k: called.append(1))
+    monkeypatch.setattr(api.rag, "complete_with_provider", lambda *a, **k: called.append(1))
     body = client.post("/api/draft", json={"question": "capital gains tax in Portugal?"}).json()
     assert body["refused"] is True
     assert body["draft"] is None
@@ -444,12 +444,12 @@ def test_a_silent_corpus_refuses_before_any_model_call(client, monkeypatch):
 # --- an empty turn from the provider --------------------------------------------
 
 def test_an_empty_completion_is_a_502_not_a_500(client, monkeypatch):
-    """The defect: `rag.complete` returns None when the model answers with
+    """The defect: `rag.complete_with_provider` returns None when the model answers with
     message.content: null, and only the call itself was inside the `try`. The
     verification below it then raised TypeError from inside a regex, so the
     provider's empty turn reached the client as a 500 - our bug, not theirs.
 
-    `rag.complete` now raises `EmptyCompletion` for that turn; the route maps it
+    `rag.complete_with_provider` now raises `EmptyCompletion` for that turn; the route maps it
     to the same 502 instead of the generic "No model reachable".
     """
     _stub_model(monkeypatch, reply=api.rag.EmptyCompletion("groq returned no text"))
@@ -1508,3 +1508,29 @@ def test_the_europe_view_asks_again_until_the_passage_count_is_known():
     assert stop < poll.index("setLateCorpusPassages(m.corpus_passages);")
     assert "return () => clearInterval(timer);" in poll
     assert source.count("lateCorpusPassages") >= 2, "the late count is stored but never shown"
+
+
+def test_a_draft_says_which_model_wrote_it_and_why(client, monkeypatch):
+    """A draft by the small local model deserves a closer read than the main one's."""
+    _stub_model(monkeypatch)
+    monkeypatch.setattr(api.rag, "complete_with_provider", lambda *a, **k: api.rag.Completion(
+        "Flood risk plans matter [S1].", "ollama", "groq rate-limited the request (HTTP 429)."))
+    body = client.post("/api/draft", json={"question": "flood risk plans?"}).json()
+    assert body["provider"] == "ollama" and "429" in body["fallback_reason"]
+    panel = (ROOT / "web" / "src" / "components" / "DraftPanel.jsx").read_text(encoding="utf-8")
+    assert "{result.provider}" in panel and "{result.fallback_reason}" in panel
+
+
+def test_the_july_2021_view_claims_a_majority_only_where_there_is_one():
+    """The share outside the zone runs from 6 to 96 % across the places. Pinned on the source, as the other JSX guards are."""
+    view = " ".join((ROOT / "web" / "src" / "components" / "Event2021.jsx").read_text(encoding="utf-8").split())
+    before = view[:view.index("Here most of the people the water reached")]
+    assert before.endswith('parseFloat(place.figures.share) > 50 ? "')
+    assert "none is typed by hand" not in view and "shelter_access.csv" in view
+
+
+def test_the_vulnerability_ranking_is_flagged_when_any_choice_moves():
+    panel = (ROOT / "web" / "src" / "components" / "VulnerabilityPanel.jsx").read_text(encoding="utf-8")
+    moved = panel[panel.index("const moved ="):panel.index(".filter(Boolean)")]
+    for choice in ("return_period", "chosen", "perturbation", "topN"):
+        assert f"result.{choice}" in moved

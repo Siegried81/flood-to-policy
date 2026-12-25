@@ -197,12 +197,10 @@ def deduplicate(gdf, name_dist=50):
     gdf["cid"] = gdf["osm_type"] + "/" + gdf["osm_id"].astype(str)
     n0 = len(gdf)
     same_outline = drop_same_outline(gdf)
-    pre_merged = {}
-    for lose, win in same_outline.items():
-        pre_merged.setdefault(gdf.at[win, "cid"], []).append(gdf.at[lose, "cid"])
+    into = {gdf.at[lose, "cid"]: gdf.at[win, "cid"] for lose, win in same_outline.items()}   # dropped -> kept, all steps
     gdf = gdf.drop(index=list(same_outline)).reset_index(drop=True)
     before = set(gdf["cid"])
-    gdf = osm.drop_contained(gdf, group_col="facility_type")
+    gdf = osm.drop_contained(gdf, group_col="facility_type", absorbed=into)
     contained = before - set(gdf["cid"])
     named = gdf.assign(nm=gdf["tags"].map(norm_name))
     named = named[named["nm"] != ""]                      # distance between outlines / points, not centres
@@ -210,14 +208,19 @@ def deduplicate(gdf, name_dist=50):
                   predicate="dwithin", distance=name_dist)
     j = j[(j.index < j["index_right"]) & (j["facility_type_left"] == j["facility_type_right"]) & (j["nm_left"] == j["nm_right"])]
     is_poly = gdf.geom_type.isin(["Polygon", "MultiPolygon"]).to_numpy()
-    drop, merged = set(), {}
+    drop = set()
     for a, b in zip(j.index, j["index_right"]):
         keep, lose = (b, a) if (is_poly[b] and not is_poly[a]) else (a, b)
         if keep in drop or lose in drop:
             continue
         drop.add(lose)
-        merged.setdefault(keep, []).append(gdf.at[lose, "cid"])
-    gdf["merged_ids"] = [", ".join(pre_merged.get(c, []) + merged.get(i, [])) for i, c in enumerate(gdf["cid"])]
+        into[gdf.at[lose, "cid"]] = gdf.at[keep, "cid"]
+    merged = {}
+    for lose, win in into.items():
+        while win in into:                                # the record it went into was itself dropped later
+            win = into[win]
+        merged.setdefault(win, []).append(lose)
+    gdf["merged_ids"] = [", ".join(merged.get(c, [])) for c in gdf["cid"]]
     gdf = gdf.drop(index=sorted(drop)).reset_index(drop=True)
     return gdf, {"after_source_dedup": n0, "dropped_same_outline": len(same_outline), "dropped_contained": len(contained),
                  "dropped_same_name_nearby": len(drop)}

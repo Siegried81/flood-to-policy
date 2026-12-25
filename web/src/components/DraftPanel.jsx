@@ -150,6 +150,10 @@ export default function DraftPanel({ returnPeriod, euOnly = false, approveTokenR
 
       {result && !result.refused && (
         <>
+          <p className={result.fallback_reason ? "caption warn-text" : "caption"}>
+            Written by: {result.provider}.
+            {result.fallback_reason && <> Fallback: {result.fallback_reason}</>}
+          </p>
           <div className="verdict">
             <span className={result.grounding >= 0.7 ? "chip ok" : "chip warn"}>
               grounding {(result.grounding * 100).toFixed(0)}%

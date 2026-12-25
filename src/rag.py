@@ -846,12 +846,16 @@ def _groq(prompt: str, system: str) -> str:
         try:
             return _groq_once(prompt, system, key_var)
         except Exception as exc:
-            last = exc
-            tried.append(key_var)
             if not _rotates(exc):
                 raise
-    # Every key rotated and every key failed. The LAST exception is re-raised
-    # unchanged rather than wrapped, because `complete_with_provider` falls back
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            refused = status in (401, 403)
+            tried.append(f"{key_var} (refused, HTTP {status})" if refused else key_var)
+            if last is None or not refused:
+                last = exc
+    # Every key rotated and every key failed. A refused key never hides another
+    # key's rate limit or empty answer: only that one lets the local model take
+    # over. The exception is re-raised unchanged rather than wrapped, because `complete_with_provider` falls back
     # to the local model on `requests.RequestException` and a `RuntimeError`
     # around it would have silently disabled the offline path - which is the one
     # that has to work in front of a jury. The roll call rides along as an
@@ -911,7 +915,19 @@ ANTHROPIC_DEFAULT_MODEL = "claude-opus-5-5"
 #: For the calls whose answer the code checks before use: a translation (figures,
 #: citations, negations) and the question parser (a spec validated field by field).
 #: `ANTHROPIC_MODEL` does not change it: that name is about the drafts.
-ANTHROPIC_SIMPLE_MODEL = "claude-haiku-5-5"
+#: `ANTHROPIC_SIMPLE_MODEL` in `.env` does (`simple_model`).
+ANTHROPIC_SIMPLE_DEFAULT_MODEL = "claude-haiku-5-5"
+
+
+def simple_model() -> str:
+    """The Claude model for the checked calls: the operator's, or the default.
+
+    A setting of its own, because a key without access to the default gets a
+    403 or 404, which raises without fallback: translation and Ask need a way
+    back that leaves the drafting model alone. Read at call time, and blank
+    means unset, like `ANTHROPIC_MODEL`.
+    """
+    return os.getenv("ANTHROPIC_SIMPLE_MODEL", "").strip() or ANTHROPIC_SIMPLE_DEFAULT_MODEL
 
 
 def _anthropic(prompt: str, system: str, model: str | None = None) -> str:

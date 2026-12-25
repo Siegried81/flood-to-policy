@@ -722,9 +722,11 @@ export default function Event2021() {
                 </p>
                 <p className="ev-small ev-trigger">
                   <b>What to act on:</b> all of it, the water that stayed inside the zone (dark blue), the
-                  water that spilled outside it (orange), and the pale-blue 1-in-100-year zone itself. Here
-                  most of the people the water reached are in the orange, outside the zone, so the zone alone
-                  would have missed them. Trigger the warning on the water <i>and</i> the zone, not the map alone.
+                  water that spilled outside it (orange), and the pale-blue 1-in-100-year zone itself.{" "}
+                  {parseFloat(place.figures.share) > 50
+                    ? "Here most of the people the water reached lived outside the zone, so the zone alone would have missed them."
+                    : `Here ${nb(place.figures.share)} of the people the water reached lived outside the zone, and the zone alone would have missed them.`}{" "}
+                  Trigger the warning on the water <i>and</i> the zone, not the map alone.
                 </p>
               </>
             )}
@@ -773,8 +775,10 @@ export default function Event2021() {
         <ul>{data.sources.map((s, i) => <li key={i}>{s}</li>)}</ul>
         {data.attribution && <p>{data.attribution}</p>}
         <p>
-          Every number in this view is read from the team's computed tables by a script; none is typed
-          by hand, except the legal date. Built {data.built || "n/a"} · {data.team}
+          Every number in this view is read from the team's computed tables by a script, except dates,
+          the Directive's own terms, the recommendations and the per-place cards: their shelter figures
+          are copied from the team's Q3 table (shelter_access.csv) and their "since 2021" lines from the
+          cited public sources. Built {data.built || "n/a"} · {data.team}
         </p>
       </footer>
 

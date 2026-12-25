@@ -627,10 +627,16 @@ def test_anthropic_model_overrides_the_default(claude, monkeypatch):
     assert claude.messages.calls[0]["model"] == "claude-sonnet-5-5"
 
 
-def test_a_simple_call_uses_the_cheap_model_whatever_the_drafting_model(claude, monkeypatch):
+@pytest.mark.parametrize("setting, expected", [
+    (None, "claude-haiku-5-5"), ("  ", "claude-haiku-5-5"), ("claude-opus-5-5", "claude-opus-5-5"),
+])
+def test_a_simple_call_has_its_own_model_setting(claude, monkeypatch, setting, expected):
+    """`ANTHROPIC_MODEL` never changes it; `ANTHROPIC_SIMPLE_MODEL` does, unless blank."""
     monkeypatch.setenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
-    rag.complete("prompt", "system", claude_model=rag.ANTHROPIC_SIMPLE_MODEL)
-    assert claude.messages.calls[0]["model"] == "claude-haiku-5-5"
+    if setting is not None:
+        monkeypatch.setenv("ANTHROPIC_SIMPLE_MODEL", setting)
+    rag.complete("prompt", "system", claude_model=rag.simple_model())
+    assert claude.messages.calls[0]["model"] == expected
 
 
 def test_a_blank_claude_key_is_not_a_key(claude, monkeypatch):
@@ -1133,3 +1139,13 @@ def test_a_comma_list_of_articles_is_several_numbers():
     counted = [{"text": "In total 101,102 residents."}]
     assert rag.unsupported_numbers("It is 101,102 [S1].", counted) == []
     assert rag.unsupported_numbers("It is 101 [S1].", counted) == ["101"]
+
+
+@pytest.mark.parametrize("statuses", [(429, 401), (401, 429)])
+def test_a_refused_key_does_not_hide_a_rate_limited_one(keyed, statuses):
+    """In either order, the rate limit is what sends the prompt to the local model."""
+    _, scripted = keyed
+    scripted.extend(_Response(status_code=s) for s in statuses)
+    answer = rag.complete_with_provider("prompt")
+    assert answer.provider == "ollama"
+    assert "HTTP 429" in answer.fallback_reason and "refused, HTTP 401" in answer.fallback_reason

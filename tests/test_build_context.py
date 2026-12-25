@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts import build_context
 
 
@@ -158,3 +160,33 @@ def test_a_missing_exposure_table_says_the_footprint_is_unmasked(monkeypatch, tm
     table = pd.DataFrame({"nuts_id": ["A"], "schools_flooded_rp100": [0.0]})
     assert build_context._mask_unmeasured(table, "nuts_id").equals(table)
     assert "not masked" in capsys.readouterr().out
+
+
+def test_a_full_run_never_drops_columns_the_table_already_has(tmp_path, monkeypatch):
+    """With the sources offline, the run stops and the table stays byte for byte."""
+    import pandas as pd
+
+    def offline(error):
+        def fail(*a, **k):
+            raise error("offline")
+        return fail
+
+    out = tmp_path / "context.parquet"
+    pd.DataFrame({"nuts_id": ["A"], "gdp_meur": [5.0]}).to_parquet(out)
+    before = out.read_bytes()
+    monkeypatch.setattr(build_context, "boundaries", lambda: _admin(["A"]))
+    for layer in ("_built", "_natura", "_basins"):
+        monkeypatch.setattr(build_context, layer, lambda *a, **k: (None, "offline"))
+    monkeypatch.setattr(build_context, "_new_layers", lambda *a, **k: ([], []))
+    monkeypatch.setattr(build_context, "EXPOSURE_OUT", tmp_path / "missing.parquet")
+    monkeypatch.setattr(build_context.apsfr, "declared_by_region",
+                        offline(build_context.apsfr.ApsfrUnavailable))
+    for name in ("gdp_meur", "context_indicators"):
+        monkeypatch.setattr(build_context.demographics, name,
+                            offline(build_context.demographics.EurostatUnavailable))
+    monkeypatch.setattr("sys.argv", ["build_context.py", "--out", str(out)])
+    with pytest.raises(SystemExit, match="gdp_meur"):
+        build_context.main()
+    assert out.read_bytes() == before
+    out.unlink()
+    assert build_context.main() == 0 and out.exists(), "a first build may be partial"

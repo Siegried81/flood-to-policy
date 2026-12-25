@@ -298,11 +298,11 @@ class _RobotsCache:
     def refusal_reason(self, url: str) -> str | None:
         """Why this URL is refused, or None when it is allowed.
 
-        `allows()` returning False conflates two situations that must NOT be
-        treated the same: a file we could not read, and a file that plainly says
-        no. The declared derogation in `_fetch_one` applies only to the first,
-        and without this method it was applied to both - so an entry carrying
-        `robots_unreadable:` would have scraped straight through a real
+        A reason rather than a yes or no, because two refusals must NOT be
+        treated the same: a file we could not read (a 5xx, a timeout, a body that
+        is not robots.txt), and a file that plainly says no. The declared
+        derogation in `_fetch_one` applies only to the first; applied to both, an
+        entry carrying `robots_unreadable:` would scrape straight through a real
         `Disallow:` the day the host started publishing one.
 
         Returns "unreadable" or "disallowed".
@@ -314,23 +314,6 @@ class _RobotsCache:
         if parser is self._NO_RULES:
             return None
         return None if parser.can_fetch(USER_AGENT, url) else "disallowed"  # type: ignore[union-attr]
-
-    def allows(self, url: str) -> bool:
-        parsed = urlparse(url)
-        parser = self._parser_for(f"{parsed.scheme}://{parsed.netloc}")
-        if parser is self._UNREADABLE:
-            # Rules may exist and we failed to read them: a 5xx, a timeout, or a
-            # body that is not robots.txt. That is not permission. Treating a
-            # failed read as "allowed" is how a polite scraper silently becomes
-            # an impolite one.
-            return False
-        if parser is self._NO_RULES:
-            # The host publishes no robots.txt (4xx). Nothing was declared, so
-            # nothing is disallowed - RFC 9309 2.3.1.3. Distinguished from the
-            # case above so a refusal never says "disallowed by robots.txt"
-            # about a file that does not exist.
-            return True
-        return parser.can_fetch(USER_AGENT, url)  # type: ignore[union-attr]
 
 
 def _headers_for(kind: str) -> dict[str, str]:
@@ -565,9 +548,16 @@ def _fetch_one(
     if existing.exists() and existing.stat().st_size > 0:
         rejection = why_not_a_document_on_disk(existing)
         if rejection is None:
+            # The manifest is rewritten on every run, so a reused file reports
+            # when it was written to disk, not today. Its robots.txt is not read
+            # again, so the exception recorded is the declared one, whether or not the
+            # host has published a readable file since.
+            info = existing.stat()
+            written = datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat()
             return FetchResult(
-                source_id, url, str(existing), None, existing.stat().st_size,
-                sha256_of(existing), stamp, error=None,
+                source_id, url, str(existing), None, info.st_size,
+                sha256_of(existing), written,
+                robots_derogation=entry.get("robots_unreadable") if kind == "scrape" else None,
             )
         quarantined = existing.with_name(existing.name + ".rejected")
         try:
@@ -715,7 +705,11 @@ def fetch_source(source_id: str, section: str = "geodata") -> FetchResult:
     return _fetch_one(entry, entry.get("access", "download"), _HostThrottle(), _RobotsCache())
 
 
-def fetch_all(sections: tuple[str, ...] = ("geodata", "policy_corpus", "context")) -> list[FetchResult]:
+#: The parts of sources.yaml that `fetch_all` downloads.
+SECTIONS = ("geodata", "policy_corpus", "context")
+
+
+def fetch_all(sections: tuple[str, ...] = SECTIONS) -> list[FetchResult]:
     """Fetch every declared source, in parallel, and write the provenance manifest.
 
     `api` and `folder` entries are skipped. A query endpoint is called at
@@ -776,5 +770,15 @@ def fetch_all(sections: tuple[str, ...] = ("geodata", "policy_corpus", "context"
     return results
 
 
+def exit_code(results: list[FetchResult]) -> int:
+    """1 when a download failed, so a script that chains on the command stops.
+
+    An entry marked `by_hand` refuses scripts until a person saves its file, so its
+    failure is listed but does not count.
+    """
+    by_hand = {e["id"] for section in SECTIONS for e in sources(section) or [] if e.get("by_hand")}
+    return int(any(not r.ok and r.source_id not in by_hand for r in results))
+
+
 if __name__ == "__main__":  # pragma: no cover - a script entry point
-    fetch_all()
+    raise SystemExit(exit_code(fetch_all()))

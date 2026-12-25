@@ -27,7 +27,7 @@
                 }
               },
               "queryRef": "Exposure.Expected annual exposure",
-              "displayName": "Expected annual exposure (lower bound)"
+              "displayName": "People a year (lower bound)"
             }
           ]
         }

@@ -554,7 +554,7 @@ def headline() -> tuple[dict, list]:
         card(f"{p}_shared", cards[2], measure("Share in shared basins"),
              "Of them, in a cross-border basin", value_colour=ACCENT),
         card(f"{p}_eae", cards[3], measure("Expected annual exposure"),
-             "Expected annual exposure (lower bound)", units=1000000, decimals=2),
+             "Expected people a year (lower bound)", units=1000000, decimals=2),
         bars(f"{p}_by_rp", (M, TOP + 200, 808, BOTTOM - TOP - 200), "clusteredColumnChart",
              [proj(col("Exposure", "return_period"), "Return period (1 in ... years)")],
              measure("Exposed population"),
@@ -569,7 +569,7 @@ def headline() -> tuple[dict, list]:
             ("The JRC's own headline, about 160,000 people a year, is defended and weighted by "
              "probability. It answers a different question; it does not contradict this one.",
              10, INK, False),
-            ("Expected annual exposure weights the nine return periods by their probability over "
+            ("Expected people a year weights the nine return periods by their probability over "
              "the sampled band, 1-in-10 to 1-in-500. A lower bound, never an expected damage.",
              10, INK, False),
             ("EU-27 only: a page filter. Clear it in the Filters pane to see all 37 countries.",
@@ -911,8 +911,9 @@ def detail(level: str = "region") -> tuple[dict, list]:
              measure("Region shown" if level == "region" else "Place shown"), level.capitalize(),
              value_size=14.0),
         text(f"{p}_subtitle", (M, 100, CW, 30), [(
-            "What to look at: how fast the footprint grows as floods get rarer, and the profile beside it. "
-            "The five figures are at 1-in-100" + ("." if level == "region" else ", for all of the country's regions."),
+            "What to look at: how fast the footprint grows as floods get rarer. "
+            "The first three figures are at 1-in-100" + ("" if level == "region" else ", all regions together")
+            + "; people a year weighs 1-in-10 to 1-in-500 by probability.",
             11, MUTED, False)]),
         card(f"{p}_exposed", cards[0], measure("Exposed population"), "People exposed (1-in-100)",
              value_colour=EXPOSURE),
@@ -921,7 +922,7 @@ def detail(level: str = "region") -> tuple[dict, list]:
         card(f"{p}_share", cards[2], measure("Share exposed"), "Share of residents exposed"),
         card(f"{p}_pop", cards[3], measure("Population"), "Residents"),
         card(f"{p}_eae", cards[4], measure("Expected annual exposure"),
-             "Expected annual exposure (lower bound)"),
+             "People a year (lower bound)"),
         series_chart(f"{p}_by_rp", (M, 248, 608, 428), "clusteredColumnChart",
                      [proj(col("Exposure", "return_period"), "Return period (1 in ... years)")],
                      [(measure("Exposed population"), "No defences", RAMP[3]),

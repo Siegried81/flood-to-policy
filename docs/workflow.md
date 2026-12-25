@@ -12,9 +12,10 @@ retrieve --> draft --> verify --> human approves --> approved.md
 ```
 
 `POST /api/draft` and the Streamlit draft tab both follow it. They retrieve passages
-(`rag.search`), ask the model for one draft (`rag.complete`), check it offline
-(`rag.verify`) and show the checks beside the text. No tool loop and no redraft: a weak
-draft arrives flagged, because resending the same prompt is a re-roll, not a correction.
+(`rag.search`), ask the model for one draft (`rag.complete_with_provider`), check it
+offline (`rag.verify`) and show the checks and the model's name beside the text. No tool
+loop and no redraft: a weak draft arrives flagged, because resending the same prompt is a
+re-roll, not a correction.
 
 The only step with a consequence outside the system is a separate human action
 ("Approve for the brief", or `POST /api/approve`). It re-verifies the text it is given and
@@ -40,8 +41,8 @@ gate shows the passages, not only the scores.
 
 ## Idempotency in `src/fetch.py`
 
-`fetch_all()` run twice must not download twice. `_fetch_one` returns the hash of a
-non-empty file that passes the same body check as a fresh download
+`fetch_all()` run twice must not download twice. `_fetch_one` returns the hash and the
+write date of a non-empty file that passes the same body check as a fresh download
 (`why_not_a_document_on_disk`); one that fails is moved aside as `<name>.rejected` and
 refetched. Entries must point at files, not directories: a directory listing is valid HTML
 above the minimum size and would be stored as the data, a silent permanent success, so

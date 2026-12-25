@@ -100,15 +100,15 @@ export default function ContextPanel({ names = new Map() }) {
       render: (row) => row[body.key], className: "code" },
   ];
 
-  const agreeing = rows
+  const rankable = rows
     .filter(
       (row) =>
         row[agreesColumn] === true &&
         row[uncertainColumn] !== true &&
         row[medianColumn] != null
     )
-    .sort((a, b) => b[medianColumn] - a[medianColumn])
-    .slice(0, 15);
+    .sort((a, b) => b[medianColumn] - a[medianColumn]);
+  const agreeing = rankable.slice(0, 15);
 
   const builtRp = body.built_up_return_period;
   const builtColumn = `built_share_exposed_rp${builtRp}`;
@@ -234,10 +234,10 @@ export default function ContextPanel({ names = new Map() }) {
         <>
           <p>
             The largest increases among the{" "}
-            <strong>{agreeingCount.toLocaleString()}</strong>{" "}
-            regions where {agreesWording} on the direction. The regions left
-            out are not regions with no change: they are regions where the chains
-            point different ways, which is a finding of its own.
+            <strong>{rankable.length.toLocaleString()}</strong>{" "}
+            regions where {agreesWording} on the direction and the size is sure enough to rank. Regions where
+            the chains point different ways are left out: that is a finding of its
+            own, not a sign of no change.
           </p>
           {summary.regions_size_uncertain > 0 && (
             <p>
