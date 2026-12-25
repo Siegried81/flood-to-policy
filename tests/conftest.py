@@ -20,6 +20,7 @@ from tests.network_guard import offline_guard, register_marker  # noqa: F401  (a
 _CLEARED = (
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_MODEL",
+    "ANTHROPIC_SIMPLE_MODEL",
     *GROQ_KEY_VARS,
 )
 

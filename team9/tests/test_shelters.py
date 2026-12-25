@@ -60,8 +60,17 @@ def test_dedup_contained_and_same_name():
     ], crs=M)
     out, stats = sh.deduplicate(gdf)
     assert sorted(out["cid"]) == ["node/4", "node/5", "way/1"]
-    assert out.set_index("cid").at["way/1", "merged_ids"] == "node/3"
+    assert out.set_index("cid").at["way/1", "merged_ids"] == "node/2, node/3"
     assert stats["dropped_contained"] == 1 and stats["dropped_same_name_nearby"] == 1
+
+
+def test_dedup_follows_a_dropped_record_to_the_one_kept():
+    gdf = gpd.GeoDataFrame([cand(1, shapely.box(0, 0, 200, 200), osm_type="way"),
+                            cand(2, shapely.box(10, 10, 60, 60), osm_type="way"),
+                            cand(3, shapely.Point(20, 20))], crs=M)
+    out, _ = sh.deduplicate(gdf)
+    assert list(out["cid"]) == ["way/1"]
+    assert sorted(out.at[0, "merged_ids"].split(", ")) == ["node/3", "way/2"]
 
 
 def test_dedup_identical_outlines_keeps_way():

@@ -41,7 +41,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from src.rag import ANTHROPIC_SIMPLE_MODEL, complete
+from src.rag import complete, simple_model
 
 #: The languages a Belgian authority actually works in. English is the source and
 #: so is not a target: offering it would invite a round trip, and a translation of
@@ -396,7 +396,7 @@ def translate(text: str, language: str) -> Translation:
 
     name = LANGUAGES[language]
     answer = complete(
-        text, SYSTEM_PROMPT.format(language=name), claude_model=ANTHROPIC_SIMPLE_MODEL,
+        text, SYSTEM_PROMPT.format(language=name), claude_model=simple_model(),
     ).strip()
     if not answer:
         raise TranslationFailed(

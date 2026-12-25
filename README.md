@@ -48,7 +48,7 @@ Liège](https://warn-before-the-water.surge.sh/vesdre_3d.html) is built by
 ## How well the hazard map matched July 2021
 
 The 1-in-100-year map scored against the first Copernicus EMS flood maps of each country
-(`data/processed/event_2021_countries.parquet`):
+(`event_2021_countries.parquet`, written by `scripts/event_2021.py`, not in git):
 
 | Country | EMS maps | Water seen (km²) | Hit rate | False alarm ratio | Residents reached outside the zone |
 |---|---|---|---|---|---|
@@ -101,7 +101,7 @@ Copy `.env.example` to `.env` (never committed).
 
 | Setting | Purpose |
 |---|---|
-| `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OLLAMA_URL` | language model for Draft, Translation and Ask; none set means those features are unavailable |
+| `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OLLAMA_URL` | language model for Draft, Translation and Ask, tried in that order; with none set, the app tries Ollama on this machine |
 | `FLOOD_APPROVE_TOKEN` | secret `POST /api/approve` requires as `X-Approve-Token`; unset, only local callers may approve (under Kubernetes it is required) |
 | `HOSTED=1` | public-demo mode: every model or write route answers 403, and the Streamlit tabs that need a model or write a file (the AI log included) are disabled |
 

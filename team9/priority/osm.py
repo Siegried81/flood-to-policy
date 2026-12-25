@@ -328,10 +328,11 @@ def _components(n, pairs):
     return np.array([find(i) for i in range(n)])
 
 
-def drop_contained(gdf, group_col="category"):
+def drop_contained(gdf, group_col="category", absorbed=None):
     """Remove features whose representative point lies inside another polygon of the same group
     (e.g. a hospital node inside the hospital site, a school building inside the school grounds).
-    A name missing on the kept polygon is taken from the dropped feature."""
+    A name missing on the kept polygon is taken from the dropped feature. `absorbed`, when given, is a dict filled
+    with {dropped "type/id": "type/id" of the smallest polygon that holds it}."""
     gdf = gdf.reset_index(drop=True)
     polys = gdf[gdf.geom_type.isin(["Polygon", "MultiPolygon"])]
     pts = gdf.set_geometry(gdf.representative_point())
@@ -343,6 +344,10 @@ def drop_contained(gdf, group_col="category"):
     for i, k in zip(j.index, j["index_right"]):
         if not gdf.at[k, "tags"].get("name") and gdf.at[i, "tags"].get("name"):
             gdf.at[k, "tags"] = {**gdf.at[k, "tags"], "name": gdf.at[i, "tags"]["name"]}
+    if absorbed is not None:
+        cid = gdf["osm_type"] + "/" + gdf["osm_id"].astype(str)
+        for i, k in sorted(zip(j.index, j["index_right"]), key=lambda p: area[p[1]]):
+            absorbed.setdefault(cid[i], cid[k])
     return gdf.drop(index=j.index.unique()).reset_index(drop=True)
 
 

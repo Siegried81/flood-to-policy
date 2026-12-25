@@ -48,17 +48,10 @@ class _AllowAllRobots(F._RobotsCache):
     body check the test is actually about. Separating them is the point.
     """
 
-    def allows(self, url: str) -> bool:
-        return True
-
     def crawl_delay(self, url: str) -> float | None:
         return None
 
     def refusal_reason(self, url: str) -> str | None:
-        """`_fetch_one` asks this, not `allows`, since the derogation has to
-        tell an unreadable file from an explicit Disallow. A double that
-        overrides only `allows` falls through to the real implementation and
-        makes a live network call."""
         return None
 
 
@@ -179,9 +172,6 @@ def test_scraping_stops_at_robots_txt(workspace):
         a declared `robots_unreadable:` derogation covers the second and must
         never cover this one."""
 
-        def allows(self, url):
-            return False
-
         def refusal_reason(self, url):
             return "disallowed"
 
@@ -196,7 +186,7 @@ def test_unreachable_robots_txt_is_not_permission():
     silently becomes an impolite one."""
     robots = F._RobotsCache()
     with patch.object(F.urllib.robotparser.RobotFileParser, "read", side_effect=OSError):
-        assert robots.allows("https://nowhere.example/page") is False
+        assert robots.refusal_reason("https://nowhere.example/page") == "unreadable"
 
 
 def test_throttle_spaces_requests_to_one_host():
@@ -262,8 +252,8 @@ def test_robots_is_read_with_browser_headers(workspace):
     robots = F._RobotsCache()
     allow_all = _Response(b"User-agent: *\nDisallow: /admin/\n")
     with patch.object(F.requests, "get", return_value=allow_all) as get:
-        assert robots.allows("https://example.org/publication/thing") is True
-        assert robots.allows("https://example.org/admin/secret") is False
+        assert robots.refusal_reason("https://example.org/publication/thing") is None
+        assert robots.refusal_reason("https://example.org/admin/secret") == "disallowed"
     # One fetch for both checks: the parser is cached per host.
     assert get.call_count == 1
     assert "Mozilla" in get.call_args.kwargs["headers"]["User-Agent"]
@@ -446,14 +436,14 @@ def test_an_html_body_under_200_is_not_permission(workspace):
     page = _Response(b"<!DOCTYPE html><html><head><title>Home</title></head></html>")
     robots = F._RobotsCache()
     with patch.object(F.requests, "get", return_value=page):
-        assert robots.allows("https://example.org/anything") is False
+        assert robots.refusal_reason("https://example.org/anything") == "unreadable"
 
 
 def test_a_comment_only_body_is_not_permission(workspace):
     """No directives at all means nothing was declared, which is not consent."""
     robots = F._RobotsCache()
     with patch.object(F.requests, "get", return_value=_Response(b"# nothing here\n")):
-        assert robots.allows("https://example.org/anything") is False
+        assert robots.refusal_reason("https://example.org/anything") == "unreadable"
 
 
 def test_a_real_robots_file_is_still_honoured(workspace):
@@ -461,8 +451,8 @@ def test_a_real_robots_file_is_still_honoured(workspace):
     body = b"User-agent: *\nDisallow: /private/\n"
     robots = F._RobotsCache()
     with patch.object(F.requests, "get", return_value=_Response(body)):
-        assert robots.allows("https://example.org/public/doc") is True
-        assert robots.allows("https://example.org/private/doc") is False
+        assert robots.refusal_reason("https://example.org/public/doc") is None
+        assert robots.refusal_reason("https://example.org/private/doc") == "disallowed"
 
 
 def test_is_not_robots_recognises_both_shapes():
@@ -534,7 +524,7 @@ def test_a_host_with_no_robots_file_is_allowed_not_refused(workspace):
     reported "disallowed by robots.txt" about a file that does not exist."""
     robots = F._RobotsCache()
     with patch.object(F.requests, "get", return_value=_Response(b"not found", status=404)):
-        assert robots.allows("https://example.org/doc.pdf") is True
+        assert robots.refusal_reason("https://example.org/doc.pdf") is None
         assert robots.crawl_delay("https://example.org/doc.pdf") is None
 
 
@@ -543,7 +533,7 @@ def test_a_server_error_is_still_not_permission(workspace):
     to read them, so the refusal stands."""
     robots = F._RobotsCache()
     with patch.object(F.requests, "get", return_value=_Response(b"boom", status=503)):
-        assert robots.allows("https://example.org/doc.pdf") is False
+        assert robots.refusal_reason("https://example.org/doc.pdf") == "unreadable"
 
 
 def test_robots_is_fetched_once_per_host_whatever_the_outcome(workspace):
@@ -551,8 +541,8 @@ def test_robots_is_fetched_once_per_host_whatever_the_outcome(workspace):
     be asked for it again on every single document."""
     robots = F._RobotsCache()
     with patch.object(F.requests, "get", return_value=_Response(b"nf", status=404)) as get:
-        robots.allows("https://example.org/a.pdf")
-        robots.allows("https://example.org/b.pdf")
+        robots.refusal_reason("https://example.org/a.pdf")
+        robots.refusal_reason("https://example.org/b.pdf")
         robots.crawl_delay("https://example.org/c.pdf")
     assert get.call_count == 1
 
@@ -591,7 +581,7 @@ def test_a_url_ending_in_a_constant_segment_is_caught():
 
 
 def test_a_derogation_never_covers_an_explicit_disallow(workspace):
-    """The hole this distinction closes. `robots.allows()` returns False for two
+    """The hole this distinction closes. A URL is refused for two
     reasons - a file we could not read, and a file that plainly says no - and the
     declared derogation applies only to the first. Applying it to both would have
     let the five entries carrying `robots_unreadable:` scrape straight through a
@@ -791,3 +781,28 @@ def test_fetch_source_refuses_an_undeclared_id():
     """Only `config/sources.yaml` decides what gets fetched."""
     with pytest.raises(KeyError, match="not declared"):
         F.fetch_source("not_a_source")
+
+
+def test_a_reused_file_keeps_its_own_date_and_its_derogation(workspace):
+    """The manifest is rewritten on every run and must still say when and how each
+    file came."""
+    import os
+
+    entry = {**_entry(), "robots_unreadable": "2026-10-06"}
+    path = F.target_of(entry, "scrape")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_Response().content)
+    os.utime(path, (1_700_000_000, 1_700_000_000))
+    with patch.object(F.requests, "get") as get:
+        result = F._fetch_one(entry, "scrape", F._HostThrottle(0), F._RobotsCache())
+    get.assert_not_called()
+    assert result.ok and result.fetched_at.startswith("2023-11-14T22:13:20")
+    assert result.robots_derogation == "2026-10-06"
+
+
+def test_the_command_fails_on_a_failed_download_but_not_on_a_by_hand_one():
+    def failed(source_id):
+        return F.FetchResult(source_id, "https://example.org", None, None, 0, None, "", error="403")
+
+    assert F.exit_code([failed("jrc_flood_hazard/README")]) == 1
+    assert F.exit_code([failed("thieken_flood_fatalities_2026")]) == 0

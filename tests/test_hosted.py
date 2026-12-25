@@ -31,7 +31,7 @@ def client(tmp_path, monkeypatch) -> TestClient:
                   "total_pop": [100.0, 200.0], "return_period": [100, 100]}).to_parquet(path)
     monkeypatch.setattr(api, "EXPOSURE", path)
     monkeypatch.setattr(api, "APPROVED", tmp_path / "approved.md")
-    monkeypatch.setattr(api.rag, "complete", _boom)
+    monkeypatch.setattr(api.rag, "complete_with_provider", _boom)
     monkeypatch.setattr(api.rag, "search", _boom)
     monkeypatch.setattr(api.translate, "translate", _boom)
     monkeypatch.setattr(api.nlquery, "ask", _boom)

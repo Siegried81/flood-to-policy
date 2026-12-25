@@ -4,7 +4,6 @@ Compiled 2026-10-26, extended 2026-10-29, for Q2 of the case (July 2021 floods i
 
 Hub page for the Walloon documents: <https://www.wallonie.be/fr/inondations-de-juillet-2021-rapports-etudes-projets-subventions>.
 
-
 ## A. Wallonia and the Vesdre
 - 1. Schéma stratégique multidisciplinaire du bassin versant de la Vesdre (final report) - Walloon Region (SPW Territoire). Consultants: Studio Paola Viganò, ULiège TEAM-Vesdre and Yellow Window., 10.05.2023 (on the report cover) - report page <https://territoire.wallonie.be/fr/page/inondations#schema-strategique-vesdre>; final report PDF <https://territoire.wallonie.be/storage/territoire/documents/content/page/inondations/schema-vesdre/cartes-et-rapports/vesdre-rapport-schema-strategique.pdf> (about 187 MB) - VERIFIED (page text re-read 2026-10-26; report cover and contents read earlier in this pass, not re-opened in the re-check)
 - 2. Commissariat spécial à la Reconstruction (CSR): "1 an après les inondations... Bilan de la gestion post-inondations et continuité de la reconstruction" - Walloon Government, Commissariat spécial à la Reconstruction, 01/07/2022 on the cover. The file name says 26-07-22. - <https://www.wallonie.be/sites/default/files/2022-11/Bilan%20complet%20Commissariat%20sp%C3%A9cial%20%C3%A0%20la%20Reconstruction%20-26-07-22.pdf> - VERIFIED (PDF downloaded and text extracted)

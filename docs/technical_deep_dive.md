@@ -25,7 +25,8 @@ same content in tabs.
 
 A static build (`VITE_STATIC=1`) needs no API: it reads `event_2021_web.json` and the
 Europe answers frozen into `web/public/europe/` by `scripts/export_europe_web.py`.
-Draft and Translation call a model and stay off there.
+Draft and Translation call a model and stay off there. The clickable map of a July 2021
+place reads `web/public/interactive/`, written by `scripts/export_interactive.py`.
 
 ## 2. Coordinate systems
 
@@ -138,7 +139,7 @@ demo needs the network. Doc figures are held to the code by
 
 | Fact | Where it comes from |
 |---|---|
-| <!-- numbers:tests_collected -->1,317<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
+| <!-- numbers:tests_collected -->1,327<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
 | <!-- numbers:sources_declared -->91<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->44<!-- /numbers --> licensed | `config/sources.yaml` entries |
 
 ## 8. Running it
@@ -160,9 +161,10 @@ demo needs the network. Doc figures are held to the code by
   `data/processed/basins_cache/`), CDS hydrology projections
   (`scripts/fetch_cds_member.py`). HERA, EFAS 2021 and C3S ECDE have their own scripts.
   `scripts/check_offline_readiness.py` exits 1 when a file the demo needs is missing.
-- **Static demo** (Hugging Face Space): `python scripts/export_europe_web.py`, then in
-  `web/` `VITE_STATIC=1 VITE_BASE=/ npm run build` (prefix `MSYS_NO_PATHCONV=1` in Git
-  Bash) and upload `web/dist/` without `team9/`.
+- **Static demo** (Hugging Face Space): `python scripts/export_europe_web.py` and
+  `python scripts/export_interactive.py --all`, then in `web/`
+  `VITE_STATIC=1 VITE_BASE=/ npm run build` (prefix `MSYS_NO_PATHCONV=1` in Git Bash)
+  and upload `web/dist/` without `team9/`.
 - **Team 9 map**: `web/public/team9/flood_map.html` (37 MB) is built by `team9/map.py`
   from Google Cloud Storage and OSM. Only the latest build is kept, in Git LFS
   (`git lfs pull`); replace it when you rebuild.

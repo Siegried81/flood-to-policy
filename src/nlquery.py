@@ -658,7 +658,7 @@ def ask(question: str, df: pd.DataFrame, *, default_return_period: int | None = 
     if len(question) > MAX_QUESTION_CHARS:
         raise SpecError(f"question longer than {MAX_QUESTION_CHARS} characters")
     completion = rag.complete_with_provider(
-        prompt(question, df), SYSTEM_PROMPT, claude_model=rag.ANTHROPIC_SIMPLE_MODEL,
+        prompt(question, df), SYSTEM_PROMPT, claude_model=rag.simple_model(),
     )
     answer = execute(df, parse(completion.text), default_return_period=default_return_period)
     # The model chose the period; the question may have named a different one.

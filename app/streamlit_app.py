@@ -1207,7 +1207,7 @@ with draft_tab:
                 for name in ("draft", "passages", "draft_table", "draft_scope"):
                     st.session_state.pop(name, None)
                 try:
-                    completion = rag.complete(prompt)
+                    completion = rag.complete_with_provider(prompt)
                 except rag.TruncatedCompletion:
                     # Before the catch-all: nothing was unreachable, the answer was
                     # too long, so the reader is told what to change.
@@ -1227,7 +1227,8 @@ with draft_tab:
                     # network, and the retrieved passages above are still useful.
                     st.error(f"No model reachable: {exc}")
                 else:
-                    st.session_state["draft"] = completion
+                    st.session_state["draft"] = completion.text
+                    st.session_state["draft_model"] = (completion.provider, completion.fallback_reason)
                     st.session_state["passages"] = passages
                     st.session_state["draft_table"] = table_block
                     st.session_state["draft_scope"] = (chosen, eu_only)
@@ -1245,6 +1246,8 @@ with draft_tab:
                 f"{'EU-27' if was_eu else 'all countries'}. The choice at the top of the "
                 "page has changed since: draft again before quoting it for the new one."
             )
+        provider, fallback = st.session_state["draft_model"]
+        st.caption(f"Written by: {provider}." + (f" Fallback: {fallback}" if fallback else ""))
         verdict = st.columns(5)
         verdict[0].metric("Lexical grounding", f"{check['grounding']:.0%}")
         verdict[1].metric("Invalid citations", len(bad) or "none")

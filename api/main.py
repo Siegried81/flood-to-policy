@@ -789,7 +789,7 @@ def draft(req: DraftRequest) -> dict:
     table = to_toon(df, "exposure")
     prompt = rag.draft_prompt(req.question, f"{note}\nTABLE:\n{table}", fenced)
     try:
-        text = rag.complete(prompt)
+        completion = rag.complete_with_provider(prompt)
     except rag.TruncatedCompletion as exc:
         # Before EmptyCompletion, its parent: the cause is the length of what was
         # asked, so the client is told what to change rather than to retry.
@@ -816,10 +816,14 @@ def draft(req: DraftRequest) -> dict:
         raise HTTPException(status_code=502, detail=_upstream_failure(exc)) from exc
 
     reference = f"{note}\n{table}"
-    check = rag.verify(text, passages, reference)
+    check = rag.verify(completion.text, passages, reference)
     return {
         "refused": False,
-        "draft": text,
+        "draft": completion.text,
+        # Which model wrote it, and why the usual one did not: a draft by the
+        # small local model deserves a closer read.
+        "provider": completion.provider,
+        "fallback_reason": completion.fallback_reason,
         "passages": passages,
         "grounding": check["grounding"],
         "invalid_citations": check["invalid_citations"],

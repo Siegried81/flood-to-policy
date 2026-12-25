@@ -239,8 +239,10 @@ def test_an_answer_that_is_not_a_spec_is_refused(text, rule):
 # --- the one model call ----------------------------------------------------------
 
 def _model(monkeypatch, text: str, calls: list | None = None):
+    monkeypatch.setenv("ANTHROPIC_SIMPLE_MODEL", "operator-model")
+
     def fake(prompt, system, claude_model):
-        assert claude_model == rag.ANTHROPIC_SIMPLE_MODEL
+        assert claude_model == "operator-model"
         if calls is not None:
             calls.append((prompt, system))
         return rag.Completion(text, "groq")

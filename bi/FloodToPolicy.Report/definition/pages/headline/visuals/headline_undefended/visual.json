@@ -58,7 +58,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Expected annual exposure weights the nine return periods by their probability over the sampled band, 1-in-10 to 1-in-500. A lower bound, never an expected damage.",
+                    "value": "Expected people a year weights the nine return periods by their probability over the sampled band, 1-in-10 to 1-in-500. A lower bound, never an expected damage.",
                     "textStyle": {
                       "fontSize": "10pt",
                       "color": "#1B1F27",

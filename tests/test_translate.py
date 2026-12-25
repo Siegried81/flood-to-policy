@@ -232,8 +232,10 @@ def test_an_approval_stamp_is_not_translated_nor_counted_as_figures(monkeypatch)
     compared as figures, so every approved.md section failed the digits check."""
     seen = []
 
+    monkeypatch.setenv("ANTHROPIC_SIMPLE_MODEL", "operator-model")
+
     def model(text, system, claude_model):
-        assert claude_model == translate.ANTHROPIC_SIMPLE_MODEL
+        assert claude_model == "operator-model"
         seen.append(text)
         return "Les États membres doivent évaluer le risque d'inondation dans chaque bassin [S1]."
 

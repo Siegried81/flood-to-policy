@@ -46,6 +46,7 @@ from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
+import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -406,13 +407,18 @@ def _update(admin, key, args) -> int:
     table = table[[c for c in order if c in table.columns]
                   + [c for c in table.columns if c not in order]]
     table = _mask_unmeasured(table, key)
-    partial = args.out.with_suffix(".parquet.part")
-    table.to_parquet(partial, index=False)
-    partial.replace(args.out)
+    _write(table, args.out)
     print(f"{len(table)} rows -> {_shown(args.out)}, {len(table.columns)} columns (updated: {', '.join(args.only)})")
     for note in notes:
         print(f"  {note}")
     return 0
+
+
+def _write(table: pd.DataFrame, out: Path) -> None:
+    """Write beside the target, then rename: an interrupted run leaves the old table whole."""
+    partial = out.with_suffix(".parquet.part")
+    table.to_parquet(partial, index=False)
+    partial.replace(out)
 
 
 def main() -> int:
@@ -421,7 +427,8 @@ def main() -> int:
         "--return-period", type=int, default=DEFAULT_RETURN_PERIOD,
         help=f"Return period for the built-up figures (default "
              f"{DEFAULT_RETURN_PERIOD}). One, not all nine: the columns are named "
-             f"after it so the table cannot be read as covering every scenario.",
+             f"after it so the table cannot be read as covering every scenario. "
+             f"Give another period its own --out.",
     )
     parser.add_argument(
         "--min-depth-m", type=float, default=DEFAULT_MIN_DEPTH_M,
@@ -555,7 +562,16 @@ def main() -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     table = _mask_unmeasured(table, key)
-    table.to_parquet(args.out, index=False)
+    # A source that is offline or absent only skips its layer, so this run can hold
+    # fewer columns than the table it is about to replace.
+    lost = ([c for c in pq.read_schema(args.out).names if c not in table.columns]
+            if args.out.exists() else [])
+    if lost:
+        raise SystemExit("\n  ".join([
+            f"{_shown(args.out)} kept as it was: this run would drop {len(lost)} of its "
+            f"columns ({', '.join(lost)}). Use --only for one layer, or move the file away "
+            "to accept the smaller table. Another --return-period needs its own --out.", *notes]))
+    _write(table, args.out)
     print(f"{len(table)} rows -> {_shown(args.out)} "
           f"({args.out.stat().st_size:,} B), {len(table.columns)} columns")
     for note in notes:

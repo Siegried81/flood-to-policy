@@ -1061,21 +1061,21 @@ def build_map(d, efas, hydro, shel=(None, None), assets=None):
   window.SHELTER_APP = {{map: map, markers: markers, cluster: fgShel, layerControl: {lc.get_name()}, icon: shelIcon}};
   window.SCENARIO_DATA = {json.dumps(scenario_data)};
   window.SHELTER_APP.onRecalc = [];
-{(PLANNING / "alloc.js").read_text()}
-{(PLANNING / "ui.js").read_text()}
+{(PLANNING / "alloc.js").read_text(encoding="utf-8")}
+{(PLANNING / "ui.js").read_text(encoding="utf-8")}
   // Context assets and the four scenes (planning/scenes.js)
   window.ASSET_APP = {{map: map}};
   window.ASSET_DATA = {json.dumps(assets, separators=(",", ":")) if assets else "null"};
   if (window.ASSET_DATA) {{
-{(HERE / "priority" / "assets.js").read_text()}
+{(HERE / "priority" / "assets.js").read_text(encoding="utf-8")}
   }}
   window.SCENE_APP = {{map: map, layerControl: {lc.get_name()}, legendGroups: groups, onRecalc: window.SHELTER_APP.onRecalc,
     layout: function() {{ requestAnimationFrame(layout); }}, setFloodLight: setFloodLight, efasOff: efasOff,
     layers: {{flooded: {fg_flood["flooded"].get_name()}, trace: {fg_flood["trace"].get_name()}, aoi: {fg_aoi.get_name()},
               water: {fg_water.get_name()}, bldg: {fg_bldg.get_name()}, pop: {fg_pop.get_name()}, shel: fgShel}}}};
   window.SCENE_DATA = {json.dumps(scenes, separators=(",", ":"))};
-{(PLANNING / "priority.js").read_text()}
-{(PLANNING / "scenes.js").read_text()}
+{(PLANNING / "priority.js").read_text(encoding="utf-8")}
+{(PLANNING / "scenes.js").read_text(encoding="utf-8")}
 """
 
     js = f"""
@@ -1244,7 +1244,7 @@ document.addEventListener('DOMContentLoaded', function() {{  // run after folium
   layout(); zoomTo('All');
 }});
 """
-    extra = "".join((HERE / f).read_text() for f in ["planning/ui.css", "planning/scenes.css", "priority/assets.css"])
+    extra = "".join((HERE / f).read_text(encoding="utf-8") for f in ["planning/ui.css", "planning/scenes.css", "priority/assets.css"])
     m.get_root().header.add_child(folium.Element(CSS.replace("</style>", extra + "</style>")))
     m.get_root().script.add_child(folium.Element(js))
     m.get_root().title = "July 2021 floods, exposure and planning map"

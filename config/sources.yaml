@@ -1770,6 +1770,7 @@ policy_corpus:  # the "cite or refuse" RAG corpus
   - id: thieken_flood_fatalities_2026
     url: https://doi.org/10.1029/2026EF008695
     access: scrape
+    by_hand: true           # its 403 does not fail `python -m src.fetch`
     licence: CC BY 4.0
     purpose: >
       Thieken et al., Understanding flood fatalities: reevaluating flood risk
@@ -1779,6 +1780,8 @@ policy_corpus:  # the "cite or refuse" RAG corpus
     caveat: >
       The publisher answers HTTP 403 to automated requests: open the article in a
       browser and save it as data/raw/scrape/thieken_flood_fatalities_2026.html.
+      The corpus is read once per process: save the file before starting the API
+      and Streamlit, or restart them; for the portable image, before building it.
       Read in full on 25 December 2026: 58 % of the 224 locations were outside the
       mapped extreme-flood zone, 29 % inside, 13 % unclear or rescue sites. By
       region, outside: about 50 % in North Rhine-Westphalia, 75 % in
