@@ -27,7 +27,7 @@
                 }
               },
               "queryRef": "Exposure.Share in shared basins",
-              "displayName": "Of them, in a basin shared with another country"
+              "displayName": "Of them, in a cross-border basin"
             }
           ]
         }

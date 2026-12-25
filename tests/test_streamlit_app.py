@@ -747,7 +747,7 @@ def test_the_prompt_says_the_table_is_a_ranked_extract(monkeypatch):
         _ask(table)
 
     prompt = seen["prompt"]
-    assert "most exposed of 3 regions" in prompt
+    assert "most exposed of 3 NUTS3 regions" in prompt
     assert "do not state a European total" in prompt
     assert "ranked by the share of their own" in prompt
 
@@ -1439,7 +1439,7 @@ def test_a_typed_spec_is_answered_with_no_model(monkeypatch):
 def test_a_question_goes_through_one_model_call(monkeypatch):
     calls = []
 
-    def model(prompt, system):
+    def model(prompt, system, **_):
         calls.append(prompt)
         return rag.Completion(
             '{"columns": ["exposed_pop"], "sort": {"column": "exposed_pop", '
@@ -1633,7 +1633,7 @@ def test_the_ask_tab_answers_for_the_countries_on_screen(monkeypatch, route):
     spec = ('{"columns": ["exposed_pop"], "sort": {"column": "exposed_pop", '
             '"descending": true}, "limit": 1}')
     monkeypatch.setattr(rag, "complete_with_provider",
-                        lambda prompt, system: rag.Completion(spec, "groq"))
+                        lambda prompt, system, **_: rag.Completion(spec, "groq"))
 
     def top(app_test):
         label, boxes = (("Question about the table", app_test.text_input) if route == "Ask"

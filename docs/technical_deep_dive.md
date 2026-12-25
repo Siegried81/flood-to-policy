@@ -1,8 +1,8 @@
 # Technical deep dive
 
-How it works and why. Commands and the repository layout live in the [README](../README.md); the dated record of
-changes to what a figure means is [decisions.md](decisions.md). Figures here are measured on the
-frozen tables: re-derive them rather than quoting this page.
+How it works and why. Commands and the repository layout live in the [README](../README.md);
+the dated record of changes to what a figure means is [decisions.md](decisions.md). Figures
+here are measured on the frozen tables: re-derive them rather than quoting this page.
 
 ## 1. Pipeline
 
@@ -138,8 +138,8 @@ demo needs the network. Doc figures are held to the code by
 
 | Fact | Where it comes from |
 |---|---|
-| <!-- numbers:tests_collected -->1,315<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
-| <!-- numbers:sources_declared -->91<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->43<!-- /numbers --> licensed | `config/sources.yaml` entries |
+| <!-- numbers:tests_collected -->1,317<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
+| <!-- numbers:sources_declared -->91<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->44<!-- /numbers --> licensed | `config/sources.yaml` entries |
 
 ## 8. Running it
 

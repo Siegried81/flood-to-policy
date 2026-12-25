@@ -22,7 +22,7 @@ SECTION = (
 
 def _model(answer):
     """Stand in for the provider call, which is the only network in this path."""
-    return lambda prompt, system=None: answer
+    return lambda prompt, system=None, **_: answer
 
 
 # --- the digits survive the three separator conventions -------------------------
@@ -232,7 +232,8 @@ def test_an_approval_stamp_is_not_translated_nor_counted_as_figures(monkeypatch)
     compared as figures, so every approved.md section failed the digits check."""
     seen = []
 
-    def model(text, system):
+    def model(text, system, claude_model):
+        assert claude_model == translate.ANTHROPIC_SIMPLE_MODEL
         seen.append(text)
         return "Les États membres doivent évaluer le risque d'inondation dans chaque bassin [S1]."
 

@@ -79,27 +79,27 @@ gap in the published reporting, not in Irish policy.
 
 ### 2.3 Most exposed people are downstream of someone else
 
-Off the WFD river basin districts grouped by `config/international_basins.yaml`, about
-60 % of EU-27 exposed residents at RP100 (52 % over all 37 countries) live in a basin that
-crosses a national border. Each region counts in proportion to the share of its area in
-such a basin, so a region that only touches one at its edge adds little. This is a floor: Switzerland, Belarus,
-Ukraine and Serbia do not report under the
-[Water Framework Directive](https://eur-lex.europa.eu/eli/dir/2000/60/oj), and districts
-the crosswalk cannot group stay national.
+Off the WFD river basin districts grouped by `config/international_basins.yaml`, about 60 %
+of EU-27 exposed residents at RP100 (52 % over all 37 countries) live in a basin that
+crosses a national border. Each region counts in proportion to the share of its area in such
+a basin, so a region that only touches one at its edge adds little. This is a floor:
+Switzerland, Belarus, Ukraine and Serbia do not report under the [Water Framework
+Directive](https://eur-lex.europa.eu/eli/dir/2000/60/oj), and districts the crosswalk cannot
+group stay national.
 
 ### 2.4 The reference discharge is rising where people already live in the way
 
-EURO-CORDEX under RCP 8.5: eight bias-adjusted simulations through two hydrological
-models, 16 members per horizon. Median regional change in reference discharge across the
-EU-27 is about +10 % (2011-2040), +21 % (2041-2070) and +28 % (2071-2100); "robust" means at least 80 %
-of members agree on the sign (IPCC AR6), with unanimity reported beside it. The 16
-members are 8 independent simulations, so 80 % means about 7 of 8. About 70 EU-27
-regions are in the top decile of exposure share today and robustly rising by 2041-2070: a
-planning list, not a ranking, to be read beside the residual-exposure list (13
-regions are on both). The observed record (HERA v2, 1991-2020) does not show the rise
-yet; a trend not significant over 30 years is not evidence of no change.
-**Article 14(4)** requires that the likely impact of climate change be taken into account
-in the review, so this is the finding the law explicitly asks for.
+EURO-CORDEX under RCP 8.5: eight bias-adjusted simulations through two hydrological models,
+16 members per horizon. Median regional change in reference discharge across the EU-27 is
+about +10 % (2011-2040), +21 % (2041-2070) and +28 % (2071-2100); "robust" means at least 80
+% of members agree on the sign (IPCC AR6), with unanimity reported beside it. The 16 members
+are 8 independent simulations, so 80 % means about 7 of 8. About 70 EU-27 regions are in the
+top decile of exposure share today and robustly rising by 2041-2070: a planning list, not a
+ranking, to be read beside the residual-exposure list (13 regions are on both). The observed
+record (HERA v2, 1991-2020) does not show the rise yet; a trend not significant over 30
+years is not evidence of no change. **Article 14(4)** requires that the likely impact of
+climate change be taken into account in the review, so this is the finding the law
+explicitly asks for.
 
 ## 3. The calendar (Directive text, `data/raw/scrape/floods_directive.html`)
 

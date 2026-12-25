@@ -71,7 +71,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "How to explore: Hover a bar or dot for the place's card; right-click a region > Drill through > Region detail. The arrows on a chart open a country into its regions.",
+                    "value": "How to explore: hover for a place's card, right-click a region to drill through, use a chart's arrows.",
                     "textStyle": {
                       "fontSize": "9pt",
                       "color": "#5D6675",

@@ -11,7 +11,7 @@ each, and what it checks, is below; the drafting path is in [workflow.md](workfl
 | Privacy and data governance | Aggregated open data only (population grids, not individuals); no personal data in any prompt; each input's licence recorded in `config/sources.yaml`. |
 | Transparency | Public repository; `sources.yaml` gives a URL, a purpose and (for most entries) a verification date and licence for every input; the AI usage log records what a human checked. |
 | Diversity, non-discrimination and fairness | Exposure broken down by age (share over 65) and poverty rate, not only a total; the people missing from the data are named in [limitations.md](limitations.md). |
-| Environmental and societal well-being | Token use is measured (`toon_io.token_report`) and tables are sent in the compact TOON form. One model serves drafting, the question parser and translation alike; picking a smaller model per task is not built. |
+| Environmental and societal well-being | Token use is measured (`toon_io.token_report`) and tables are sent in the compact TOON form. On Claude, drafting uses Opus while translation and the question parser use the smaller Haiku; Groq and Ollama serve all three with one model. |
 | Accountability | A named owner per deliverable; the limits section states what the work cannot claim. |
 
 ## Licence hygiene

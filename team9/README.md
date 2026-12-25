@@ -56,7 +56,7 @@ OBAT buildings or estimated residents inside each polygon (switch in the legend)
 5. Observed vs modelled: EMS polygons rasterised on the EFAS grid, cells weighted by true
    area. Share of observed flood area inside the 100-year zone is roughly 62 % overall (BE
    64 %, DE 58 %, NL 94 %); about 35 % lies outside both zones, mixing flooding beyond the
-   modelled hazard with rivers EFAS does not model (catchment under 500 km2).
+   modelled hazard with rivers EFAS does not model (catchment under 150 km2).
 6. Everything is computed in EPSG:3035 and reprojected to EPSG:4326 for display.
 
 EMS figures are per activation, named after the requesting country: EMSR518 (Belgium) also
@@ -70,7 +70,7 @@ mapped the Dutch Meuse, so counts by location differ.
 - OBAT gives centroids, not footprints; GHS-POP counts residents only and is partly derived
   from the same built-up data as OBAT, so the two are not independent evidence.
 - EMS flooded areas exclude normal water, whereas EFAS depths include the river channel.
-- EFAS is a model: an empty cell means "not modelled", not "safe"; rivers under 500 km2 of
+- EFAS is a model: an empty cell means "not modelled", not "safe"; rivers under 150 km2 of
   catchment are absent, and the 2021 flood exceeded the 500-year map in places (the Ahr).
 - Keyless Esri Canvas basemaps replace CARTO, which now demands a key.
 

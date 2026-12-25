@@ -908,8 +908,13 @@ def _ollama(prompt: str, system: str) -> str:
 #: `ANTHROPIC_MODEL` in `.env` picks another model without touching the code.
 ANTHROPIC_DEFAULT_MODEL = "claude-opus-5-5"
 
+#: For the calls whose answer the code checks before use: a translation (figures,
+#: citations, negations) and the question parser (a spec validated field by field).
+#: `ANTHROPIC_MODEL` does not change it: that name is about the drafts.
+ANTHROPIC_SIMPLE_MODEL = "claude-haiku-5-5"
 
-def _anthropic(prompt: str, system: str) -> str:
+
+def _anthropic(prompt: str, system: str, model: str | None = None) -> str:
     """One call to Claude through the official SDK. Single call, no tool loop.
 
     `max_retries=0` because the fallback chain IS the retry: a 429 or a 529 goes
@@ -927,7 +932,7 @@ def _anthropic(prompt: str, system: str) -> str:
     response = client.messages.create(
         # `or`, not a getenv default: a blank `ANTHROPIC_MODEL=` is set, and ""
         # is a model name the API refuses with a 400 that does not fall back.
-        model=os.getenv("ANTHROPIC_MODEL", "").strip() or ANTHROPIC_DEFAULT_MODEL,
+        model=model or os.getenv("ANTHROPIC_MODEL", "").strip() or ANTHROPIC_DEFAULT_MODEL,
         max_tokens=16000,
         system=system,
         messages=[{"role": "user", "content": prompt}],
@@ -1024,19 +1029,22 @@ def _tpm_hint(exc: Exception) -> str:
     return f"Groq allowed {match.group(1)} tokens, the prompt asked for {match.group(2)}."
 
 
-def complete_with_provider(prompt: str, system: str = SYSTEM_PROMPT) -> Completion:
+def complete_with_provider(
+    prompt: str, system: str = SYSTEM_PROMPT, claude_model: str | None = None,
+) -> Completion:
     """One structured call to whichever provider is configured: Claude, Groq, Ollama.
 
     Claude is tried first when `ANTHROPIC_API_KEY` is set, because that key is
     paid credit put there to be used. A transient Claude failure hands the same
     prompt to the Groq-then-Ollama chain below, inside the `except`, so a total
     outage still chains every failure into the traceback. A configuration error
-    raises without trying anything else.
+    raises without trying anything else. `claude_model` replaces the drafting model
+    for this call; Groq and Ollama keep their one model each.
     """
     if not os.getenv("ANTHROPIC_API_KEY", "").strip():
         return _groq_then_ollama(prompt, system)
     try:
-        return Completion(_anthropic(prompt, system), "anthropic")
+        return Completion(_anthropic(prompt, system, claude_model), "anthropic")
     except Exception as exc:
         reason = _anthropic_fallback_reason(exc)
         if reason is None:
@@ -1082,13 +1090,15 @@ def _groq_then_ollama(prompt: str, system: str) -> Completion:
         return Completion(_ollama(prompt, system), "ollama", f"groq returned no text ({exc})")
 
 
-def complete(prompt: str, system: str = SYSTEM_PROMPT) -> str:
+def complete(
+    prompt: str, system: str = SYSTEM_PROMPT, claude_model: str | None = None,
+) -> str:
     """The answer text alone, for callers that do not report the provider.
 
     Kept as the plain-string entry point the UIs already call; anything that needs
     to say which model answered uses `complete_with_provider` instead.
     """
-    return complete_with_provider(prompt, system).text
+    return complete_with_provider(prompt, system, claude_model).text
 
 
 # Any source tag, opening or closing, in any case, with whitespace around the
@@ -1129,8 +1139,9 @@ def table_note(regions: int, period: int | None, *, ranked: bool, eu_only: bool 
 
     One wording for the API and the Streamlit tab. Without a population there is
     no share, so the rows keep file order and the note must not claim a ranking.
+    The level is named because a model left to guess called these regions NUTS-2.
     """
-    scope = f"{regions} {'EU-27 ' if eu_only else ''}regions"
+    scope = f"{regions} {'EU-27 ' if eu_only else ''}NUTS3 regions"
     return (
         (f"TABLE NOTE: the most exposed of {scope}" if ranked
          else f"TABLE NOTE: rows from {scope}, in file order")

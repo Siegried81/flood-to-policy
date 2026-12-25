@@ -627,6 +627,12 @@ def test_anthropic_model_overrides_the_default(claude, monkeypatch):
     assert claude.messages.calls[0]["model"] == "claude-sonnet-5-5"
 
 
+def test_a_simple_call_uses_the_cheap_model_whatever_the_drafting_model(claude, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+    rag.complete("prompt", "system", claude_model=rag.ANTHROPIC_SIMPLE_MODEL)
+    assert claude.messages.calls[0]["model"] == "claude-haiku-5-5"
+
+
 def test_a_blank_claude_key_is_not_a_key(claude, monkeypatch):
     """.env.example ships `ANTHROPIC_API_KEY=`, and an empty value must read as unset."""
     monkeypatch.setenv("ANTHROPIC_API_KEY", "  ")

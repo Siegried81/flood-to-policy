@@ -21,20 +21,20 @@ and credited in the fix unless you prefer otherwise.
 
 ## Secrets
 
-Every key and token is read from the shell environment or a local `.env` that
-git ignores (the CDS scripts also accept `~/.cdsapirc`); `.env.example` lists
-every key with an empty value (non-secret settings carry their defaults), except `EWDS_API_KEY`, which
-`scripts/fetch_efas_july2021.py` documents itself. A credential that appears in
-this repository's history is a vulnerability in its own right: report it the
-same way, and it will be revoked rather than merely deleted.
+Every key and token is read from the shell environment or a local `.env` that git ignores
+(the CDS scripts also accept `~/.cdsapirc`); `.env.example` lists every key with an empty
+value (non-secret settings carry their defaults), except `EWDS_API_KEY`, which
+`scripts/fetch_efas_july2021.py` documents itself. A credential that appears in this
+repository's history is a vulnerability in its own right: report it the same way, and it
+will be revoked rather than merely deleted.
 
 ## What is in scope here
 
 - The kit runs offline on public data (JRC, Eurostat, EEA, Copernicus); it
   stores no personal data.
-- Keys it may read: `ANTHROPIC_API_KEY`, `GROQ_API_KEY` (and `GROQ_API_KEY_2`), `RDH_BEARER_TOKEN`,
-  `CDSAPI_KEY`, `EWDS_API_KEY` and the `FLOOD_APPROVE_TOKEN` shared secret.
-  None is needed to run the demo offline.
+- Keys it may read: `ANTHROPIC_API_KEY`, `GROQ_API_KEY` (and `GROQ_API_KEY_2`),
+  `RDH_BEARER_TOKEN`, `CDSAPI_KEY`, `EWDS_API_KEY` and the `FLOOD_APPROVE_TOKEN` shared
+  secret. None is needed to run the demo offline.
 - Run the API container with its port on loopback (`-p 127.0.0.1:8001:8001`,
   as `docker-compose.yml` does). Without a token, the API treats a private
   address inside plain Docker as this machine, because the host's own browser

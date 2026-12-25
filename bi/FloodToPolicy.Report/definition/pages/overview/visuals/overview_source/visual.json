@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Sources: JRC river-flood hazard maps and PESETA IV protection standards, GHSL population and built-up, CORINE 2018, CLMS imperviousness 2018, EFAS reanalysis, EEA declared risk areas, WFD river basin districts  ·  © EuroGeographics for the administrative boundaries",
+                    "value": "Sources: JRC flood hazard maps, PESETA IV protection standards, GHSL, CORINE 2018, CLMS imperviousness 2018, EFAS reanalysis, EEA declared risk areas, WFD river basin districts  ·  © EuroGeographics for the administrative boundaries",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#5D6675",
