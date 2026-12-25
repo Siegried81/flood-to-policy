@@ -64,7 +64,6 @@ NEUTRAL = "#9AA0A6"
 SHADOW = INK
 
 CREDIT = "© EuroGeographics for the administrative boundaries"
-EXPLORE = "Hover a bar or dot for the place's card; right-click a region > Drill through > Region detail."
 
 #: The story pages in reading order, with the label of their button in the
 #: navigation bar. The drillthrough and tooltip pages are reached from the
@@ -530,13 +529,12 @@ def overview() -> tuple[dict, list]:
             ("Declared risk areas are not comparable: the median Belgian NUTS3 region declares 99.99 % of its area, "
              "the median Spanish one 0.004 %; Ireland is in no cycle of the EEA layer, "
              "Lithuania only in the 2010 one (page 7).", 9.5, INK, False),
-            ("How to explore: " + EXPLORE + " The arrows on a chart open a country into its regions.",
+            ("How to explore: hover for a place's card, right-click a region to drill through, use a chart's arrows.",
              9, MUTED, False),
         ], frame=container()),
     ]
-    visuals += footer(p, "JRC river-flood hazard maps and PESETA IV protection standards, GHSL population and "
-                         "built-up, CORINE 2018, CLMS imperviousness 2018, EFAS reanalysis, EEA declared risk "
-                         "areas, WFD river basin districts")
+    visuals += footer(p, "JRC flood hazard maps, PESETA IV protection standards, GHSL, CORINE 2018, "
+                         "CLMS imperviousness 2018, EFAS reanalysis, EEA declared risk areas, WFD river basin districts")
     return page_json(p, "Overview", filterConfig=eu27_filter(p)), visuals
 
 
@@ -549,14 +547,14 @@ def headline() -> tuple[dict, list]:
     visuals += [
         rp_slicer(f"{p}_rp", (M, TOP, 824, 60)),
         card(f"{p}_rp_label", (M + 840, TOP, CW - 840, 60), measure("Return period label"),
-             "Figures shown for", value_size=14.0),
+             "Figures shown for", value_size=14.0, frame=container(pad_top=2.0)),
         card(f"{p}_exposed", cards[0], measure("Exposed population"), "People exposed",
              units=1000000, decimals=1, value_colour=EXPOSURE),
         card(f"{p}_share", cards[1], measure("Share exposed"), "Share of residents exposed"),
         card(f"{p}_shared", cards[2], measure("Share in shared basins"),
-             "Of them, in a basin shared with another country", value_colour=ACCENT),
+             "Of them, in a cross-border basin", value_colour=ACCENT),
         card(f"{p}_eae", cards[3], measure("Expected annual exposure"),
-             "Expected annual exposure (people a year, lower bound)", units=1000000, decimals=2),
+             "Expected annual exposure (lower bound)", units=1000000, decimals=2),
         bars(f"{p}_by_rp", (M, TOP + 200, 808, BOTTOM - TOP - 200), "clusteredColumnChart",
              [proj(col("Exposure", "return_period"), "Return period (1 in ... years)")],
              measure("Exposed population"),

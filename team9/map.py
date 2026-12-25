@@ -579,7 +579,7 @@ LIMITS_HTML = """
   <li><b>Residents in flood polygons</b> = each cell's residents shared equally among its residential buildings,
       summed for the buildings inside the polygon (area share if a cell has none). An estimate, not a count.</li>
   <li><b>Modelled hazard (EFAS)</b> is a model, not an observation: water depth for floods with a 10 %, 1 % or 0.2 %
-      chance per year. Small rivers (upstream catchment &lt; 500 km²) are not modelled, so <b>empty means "not modelled",
+      chance per year. Small rivers (upstream catchment &lt; 150 km²) are not modelled, so <b>empty means "not modelled",
       not "safe"</b>. The 500-year map is the ceiling and is built on 1990 to 2016 data: <b>the 2021 flood exceeded it in places</b>
       (e.g. the Ahr). Depths include the river channel itself.</li>
   <li><b>Candidate shelters (OpenStreetMap)</b> are schools, sports halls and community centres that <i>could</i> be assessed
@@ -1196,7 +1196,7 @@ document.addEventListener('DOMContentLoaded', function() {{  // run after folium
     if (x < 0 || y < 0 || x >= m.w || y >= m.h) {{ txt = 'Outside the area shown.'; }}
     else {{
       var v = pixel(rp, x, y);
-      if (v[3] === 0) txt = 'No modelled flooding here at this return period.<br><span class="muted">Rivers with a catchment &lt; 500 km² are not modelled: empty ≠ safe.</span>';
+      if (v[3] === 0) txt = 'No modelled flooding here at this return period.<br><span class="muted">Rivers with a catchment &lt; 150 km² are not modelled: empty ≠ safe.</span>';
       else {{ var i = (v[0] & 7) | ((v[1] & 7) << 3) | ((v[2] & 3) << 6);
              txt = 'Water depth: <b>' + (i === 255 ? '≥ 25.5' : (i * 0.1).toFixed(1)) + ' m</b>'; }}
     }}

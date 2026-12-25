@@ -1389,11 +1389,11 @@ def test_a_draft_can_be_limited_to_the_eu27(frozen, monkeypatch):
     ask = {"question": "flood risk plans?", "return_period": 100}
     body = TestClient(app).post("/api/draft", json={**ask, "eu_only": True}).json()
     assert body["eu_only"] is True and body["prompt_rows"] == 2
-    assert "RS110" not in seen["prompt"] and "of 2 EU-27 regions" in seen["prompt"]
+    assert "RS110" not in seen["prompt"] and "of 2 EU-27 NUTS3 regions" in seen["prompt"]
 
     body = TestClient(app).post("/api/draft", json=ask).json()
     assert body["eu_only"] is False and body["prompt_rows"] == 3
-    assert "RS110" in seen["prompt"] and "of 3 regions" in seen["prompt"]
+    assert "RS110" in seen["prompt"] and "of 3 NUTS3 regions" in seen["prompt"]
 
 
 def test_an_eu27_draft_over_a_table_without_countries_is_refused(frozen, monkeypatch):
@@ -1494,3 +1494,17 @@ def test_a_nan_in_the_body_is_a_422_not_a_500(client):
     response = client.post("/api/vulnerability", content='{"indicators": ["exposed_pop"], "perturbation": NaN}',
                            headers={"Content-Type": "application/json"})
     assert response.status_code == 422 and response.json()["detail"][0]["loc"][-1] == "perturbation"
+
+
+def test_the_europe_view_asks_again_until_the_passage_count_is_known():
+    """A page opened while the API reads the corpus gets null: without the second
+    ask the count is missing until a reload, and without the stop it polls forever."""
+    source = " ".join((ROOT / "web" / "src" / "EuropeView.jsx").read_text(encoding="utf-8").split())
+    start = source.index("if (meta?.corpus_passages !== null) return;")
+    poll = source[start:source.index("}, [meta]);", start)]
+    assert "setInterval(" in poll and "getMeta()" in poll
+    wait = poll.index("if (m.corpus_passages === null) return;")
+    stop = poll.index("clearInterval(timer);", wait)
+    assert stop < poll.index("setLateCorpusPassages(m.corpus_passages);")
+    assert "return () => clearInterval(timer);" in poll
+    assert source.count("lateCorpusPassages") >= 2, "the late count is stored but never shown"

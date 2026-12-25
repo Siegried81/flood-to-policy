@@ -26,9 +26,9 @@ changes to what a figure means in [decisions.md](decisions.md).
 
 **The hazard and the exposure count**
 
-- **River flooding only**, basins above about 150 km², no surface runoff, which was a
-  large part of July 2021 in Wallonia. Dottori et al. 2022 find the maps reproduce about two thirds of the
-  reference extent and over-estimate below RP100.
+- **River flooding only**, basins above about 150 km², no surface runoff, which was a large
+  part of July 2021 in Wallonia. Dottori et al. 2022 find the maps reproduce about two
+  thirds of the reference extent and over-estimate below RP100.
 - **No dykes in the water**: every headcount in `exposure.parquet` is undefended; quote
   it with the residual figure behind the design standards (`context.parquet`).
 - **Nine scenarios, never a sum**: return periods are nested extents. They are nested
@@ -87,12 +87,13 @@ changes to what a figure means in [decisions.md](decisions.md).
 - **The index is a value judgement wearing a number**: equal weights by default, never
   reported without its sensitivity ([`src/vulnerability.py`](../src/vulnerability.py)
   module docstring).
-- **The sensitivity test moves the weights, nothing else.** The top ten hold up to a
-  ±20 % change in one weight (9 of 10 stay at RP100; 6 in the worst case when all three
-  move at once), but not to a change of scaling or of indicators: with percentile ranks
-  instead of min-max only 1 of 10 stays, and dropping one indicator keeps 3 to 7. Under min-max, `exposed_pop` (median about 8,800, maximum
-  610,216) barely moves the score, so a region with 15 exposed people can rank in the
-  top ten. Read a "robust" label as "robust to the weights".
+- **The sensitivity test moves the weights, nothing else.** The top ten hold up to a ±20 %
+  change in one weight (9 of 10 stay at RP100; 6 in the worst case when all three move at
+  once), but not to a change of scaling or of indicators: with percentile ranks instead of
+  min-max only 1 of 10 stays, and dropping one indicator keeps 3 to 7. Under min-max,
+  `exposed_pop` (median about 8,800, maximum 610,216) barely moves the score, so a region
+  with 15 exposed people can rank in the top ten. Read a "robust" label as "robust to the
+  weights".
 - **Rows scored on fewer indicators rank beside complete ones.** The index averages
   over the indicators a region has: at RP100 the French outermost regions (FRY10 to
   FRY40) rank 1, 3, 4 and 5 on age and poverty alone, with no exposure figure. Read

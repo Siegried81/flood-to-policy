@@ -87,9 +87,10 @@ beside the rank.
 
 ## 7. Dependencies, sensitivity, time
 
-- P and B are correlated (r = 0.88 on the log values; GHS-POP derives partly from built-up
-  data), so at default weights about 70 % of the score is settlement density; raise the
-  flooding weight or use the "flooding observed at or near the asset" filter for event impact.
+- P and B are correlated (r = 0.88 on the log values over all hexagons, 0.82 over the listed
+  assets; GHS-POP derives partly from built-up data), so at default weights about 70 % of the
+  score is settlement density; raise the flooding weight or use the "flooding observed at or
+  near the asset" filter for event impact.
 - Nothing is counted twice: OBAT by id, flood polygons merged, OSM by (type, id), nested
   same-category polygons keep the largest, carriageways merged, one row per asset.
 - Sensitivity: each ranked asset is rescored under 36 weight sets (10 % grid, each weight at

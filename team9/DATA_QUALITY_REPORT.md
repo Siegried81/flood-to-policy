@@ -34,7 +34,7 @@ area is never shown as "no assets".
 | Infrastructure presence and class | OSM | Feature | 2026 | Incomplete | 11,156 assets. 3,109 with assumed sub-type (mostly substations without voltage) | Flag `type_assumed`, conservative factor 0.6 | M only |
 | Bridge condition, capacity, detours, dependencies, service areas | n/a | n/a | n/a | **Unavailable** | n/a | Not used, not invented; shown as "Data unavailable" | None |
 | 2021 vs today | OSM `start_date` | n/a | n/a | Rarely tagged | 39 facilities and 38 infrastructure assets may postdate July 2021. Rebuilt Ahr bridges usually carry no date | Flag `post_2021` | None on the score |
-| EFAS hazard | CEMS EFAS | 3″ | Modelled return periods | Rivers > 500 km² catchment only | Model, not observation | Context layer only | None |
+| EFAS hazard | CEMS EFAS | 3″ | Modelled return periods | Rivers > 150 km² catchment only | Model, not observation | Context layer only | None |
 
 ## 3. De-duplication (OSM)
 
@@ -69,6 +69,6 @@ Weight sensitivity (36 weight sets, top 25): 7 facilities and 6 infrastructure a
 ## 6. Observations from the results (not tested hypotheses)
 
 * At the default weights, dense urban assets near the Rhine/Ruhr floodplain (e.g. Düsseldorf Rhine-bank tunnels) top the
-  infrastructure ranking alongside Ahr-valley assets. This reflects the 70 % weight on correlated density indicators (§8 of the
+  infrastructure ranking alongside Ahr-valley assets. This reflects the 70 % weight on correlated density indicators (§7 of the
   methodology). Raising the flooding weight, or filtering "observed at the asset", shifts the ranking towards assets reached by the water. With flooding at 100 %, the facility top 5 were in the Prüm valley (checked), but this was not checked systematically for infrastructure.
 * Belgian results are the least reliable for "no flooding detected": the Vesdre towns are known to have flooded but are largely absent from the EMS polygons.

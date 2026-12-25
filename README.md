@@ -10,9 +10,9 @@ zone, and turn those counts into a policy brief that a person approves before it
 
 **What it found.** In Eschweiler, 91 % of the 1,213 residents the July 2021 water reached
 lived outside the 1-in-100-year flood zone: the town sits on a river smaller than the
-European map covers, so the map never looked there. In the Ahr valley it was 51 %. Across the EU-27, about 25.7 million
-people (5.8 %) live in the undefended 1-in-100-year river flood zone (JRC hazard maps,
-GHS-POP E2025).
+European map covers, so the map never looked there. In the Ahr valley it was 51 %. Across
+the EU-27, about 25.7 million people (5.8 %) live in the undefended 1-in-100-year river
+flood zone (JRC hazard maps, GHS-POP E2025).
 
 **What it asks.** Three changes before the flood risk management plans are reviewed on
 22 December 2027 (Directive 2007/60/EC, Art. 14(3)), none needing a new law:
@@ -29,17 +29,21 @@ offline pytest suite.
 Built for the European AI Challenge 2026 (JRC x FARI). Two answers come out of it: a
 regional brief for the Liège-Limburg-Aachen crisis coordinator
 ([`docs/hackathon/`](docs/hackathon/)), and the EU-wide reading behind it, with three
-recommendations for the Floods Directive review ([`docs/policy_answer.md`](docs/policy_answer.md)).
+recommendations for the Floods Directive review
+([`docs/policy_answer.md`](docs/policy_answer.md)).
 
-**Live demo (no install):** https://huggingface.co/spaces/flood-to-policy-team/flood-to-policy-team9
-(the hosted demo runs with `HOSTED=1`, so drafting and translation are switched off there).
-To run it all locally, `docker compose up --build` and open http://localhost:8501. No API
-key is needed for the maps and tables.
+**Live demo (no install):**
+https://huggingface.co/spaces/flood-to-policy-team/flood-to-policy-team9 (the hosted demo
+runs with `HOSTED=1`, so drafting and translation are switched off there). To run it all
+locally, `docker compose up --build` and open http://localhost:8501. No API key is needed
+for the maps and tables.
 
 [![Warn-order, the shelter gap and who to call across the border](docs/screenshots/react_anna_decision.png)](docs/screenshots/react_anna_decision.png)
 
-The interactive map is Team 9's work ([`team9/`](team9/), [live](https://warn-before-the-water.surge.sh/team9/));
-a [3D view of the Meuse at Liège](https://warn-before-the-water.surge.sh/vesdre_3d.html) is built by `scripts/build_vesdre_3d.py`.
+The interactive map is Team 9's work ([`team9/`](team9/),
+[live](https://warn-before-the-water.surge.sh/team9/)); a [3D view of the Meuse at
+Liège](https://warn-before-the-water.surge.sh/vesdre_3d.html) is built by
+`scripts/build_vesdre_3d.py`.
 
 ## How well the hazard map matched July 2021
 
@@ -61,9 +65,9 @@ not on the 0.5 m depth behind the 25.7 million.
 
 The truth you score against matters too. In Wallonia the hit rate runs from 0.18 to 0.87
 depending on the observed map, and the 0.87 comes from a 5.7 km² cluster holding 116
-residents ([`limitations.md`](docs/limitations.md)). The Belgian 12 % is a floor: radar maps stop
-at walls and miss streets, and against the extent Wallonia recorded on the ground, 40 to
-51 % of the residents reached were outside the zone.
+residents ([`limitations.md`](docs/limitations.md)). The Belgian 12 % is a floor: radar maps
+stop at walls and miss streets, and against the extent Wallonia recorded on the ground, 40
+to 51 % of the residents reached were outside the zone.
 
 > **A screening view, not the statutory map.** Figures are NUTS3 statistics over the JRC
 > river hazard maps, to decide where to look first. The maps that bind are the Member
@@ -88,8 +92,8 @@ cd web && npm ci && npm run dev                         # React UI on http://loc
 ```
 
 Rebuilding the tables needs the raw data (`python -m src.fetch`, about 7.7 GiB; steps in
-[`docs/technical_deep_dive.md`](docs/technical_deep_dive.md)). `python scripts/check_offline_readiness.py`
-exits 1 if the demo would need the network.
+[`docs/technical_deep_dive.md`](docs/technical_deep_dive.md)).
+`python scripts/check_offline_readiness.py` exits 1 if the demo would need the network.
 
 ## Configuration
 
@@ -122,15 +126,19 @@ cd web && npm ci && npm run build         # front end
 ```
 
 CI runs the suite on Python 3.12 (the Docker image's version, and the one that gates a
-release) and on 3.14 (the local Windows venv's) as a warning, then builds `web/` and the image. `requirements-dev.txt` adds local tools (cdsapi, debugpy, ipykernel). Playwright is in
-`requirements-test.txt`: CI installs Chromium and runs the Team 9 browser tests on the LFS map.
+release) and on 3.14 (the local Windows venv's) as a warning, then builds `web/` and the
+image. `requirements-dev.txt` adds local tools (cdsapi, debugpy, ipykernel). Playwright is
+in `requirements-test.txt`: CI installs Chromium and runs the Team 9 browser tests on the
+LFS map.
 
 ## Docs
 
-[`policy_answer.md`](docs/policy_answer.md) (findings, recommendations), [`technical_deep_dive.md`](docs/technical_deep_dive.md),
-[`datasets.md`](docs/datasets.md), [`limitations.md`](docs/limitations.md), [`responsible_ai.md`](docs/responsible_ai.md),
-[`workflow.md`](docs/workflow.md), [`power_bi.md`](docs/power_bi.md), [`legal_quotes.md`](docs/legal_quotes.md),
-[`decisions.md`](docs/decisions.md) (dated record of what each figure means).
+[`policy_answer.md`](docs/policy_answer.md) (findings, recommendations),
+[`technical_deep_dive.md`](docs/technical_deep_dive.md), [`datasets.md`](docs/datasets.md),
+[`limitations.md`](docs/limitations.md), [`responsible_ai.md`](docs/responsible_ai.md),
+[`workflow.md`](docs/workflow.md), [`power_bi.md`](docs/power_bi.md),
+[`legal_quotes.md`](docs/legal_quotes.md), [`decisions.md`](docs/decisions.md) (dated record
+of what each figure means).
 
 ## Licence and data credits
 

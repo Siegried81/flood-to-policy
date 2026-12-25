@@ -239,7 +239,8 @@ def test_an_answer_that_is_not_a_spec_is_refused(text, rule):
 # --- the one model call ----------------------------------------------------------
 
 def _model(monkeypatch, text: str, calls: list | None = None):
-    def fake(prompt, system):
+    def fake(prompt, system, claude_model):
+        assert claude_model == rag.ANTHROPIC_SIMPLE_MODEL
         if calls is not None:
             calls.append((prompt, system))
         return rag.Completion(text, "groq")
@@ -432,7 +433,7 @@ def test_a_question_naming_two_return_periods_gets_a_note(monkeypatch):
 def test_a_bug_in_the_service_is_not_reported_as_no_model_reachable(client, monkeypatch):
     """Reproduced: any non-SpecError exception, a bug in pandas included, came
     back as 502 "No model reachable"."""
-    def broken(prompt, system):
+    def broken(*_a, **_k):
         raise KeyError("a bug in this service")
     monkeypatch.setattr(rag, "complete_with_provider", broken)
     with pytest.raises(KeyError):
@@ -440,7 +441,7 @@ def test_a_bug_in_the_service_is_not_reported_as_no_model_reachable(client, monk
 
 
 def test_an_empty_completion_is_a_502_on_ask(client, monkeypatch):
-    def empty(prompt, system):
+    def empty(*_a, **_k):
         raise rag.EmptyCompletion("groq returned no text")
     monkeypatch.setattr(rag, "complete_with_provider", empty)
     response = client.post("/api/ask", json={"question": "Most exposed region?"})

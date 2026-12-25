@@ -79,6 +79,7 @@ export function defaultReturnPeriod(periods = []) {
 export default function EuropeView({ config }) {
   const modelsOff = config ? !config.llm_enabled : false;
   const [meta, setMeta] = useState(null);
+  const [lateCorpusPassages, setLateCorpusPassages] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("Exposure");
   const [returnPeriod, setReturnPeriod] = useState(null);
@@ -103,6 +104,23 @@ export default function EuropeView({ config }) {
       })
       .catch((e) => setError(e.message));
   }, []);
+
+  // The server answers null while it is still reading the corpus (its first 20
+  // seconds or so): ask again until the count is known. Kept out of `meta`, whose
+  // change would fetch the exposure table again.
+  useEffect(() => {
+    if (meta?.corpus_passages !== null) return;
+    const timer = setInterval(() => {
+      getMeta()
+        .then((m) => {
+          if (m.corpus_passages === null) return;
+          clearInterval(timer);
+          setLateCorpusPassages(m.corpus_passages);
+        })
+        .catch(() => { /* a missed poll: the next one asks again */ });
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [meta]);
 
   useEffect(() => {
     if (!meta) return;
@@ -191,6 +209,8 @@ export default function EuropeView({ config }) {
   }
   if (!meta) return <div className="europe-view"><p className="caption">Loading…</p></div>;
 
+  const corpusPassages = meta.corpus_passages ?? lateCorpusPassages;
+
   return (
     <div className="europe-view">
       <header>
@@ -199,7 +219,7 @@ export default function EuropeView({ config }) {
           Frozen table · {meta.rows.toLocaleString()} rows · {meta.regions.toLocaleString()}{" "}
           regions
           {/* null while the server is still reading the corpus */}
-          {meta.corpus_passages == null ? "" : ` · ${meta.corpus_passages.toLocaleString()} corpus passages`}
+          {corpusPassages == null ? "" : ` · ${corpusPassages.toLocaleString()} corpus passages`}
           {meta.frozen_at ? ` · table file dated ${meta.frozen_at.slice(0, 10)}` : ""}. Every figure
           on this page and in every draft comes from this one run.
         </p>
