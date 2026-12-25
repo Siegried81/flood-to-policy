@@ -139,7 +139,7 @@ demo needs the network. Doc figures are held to the code by
 
 | Fact | Where it comes from |
 |---|---|
-| <!-- numbers:tests_collected -->1,327<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
+| <!-- numbers:tests_collected -->1,328<!-- /numbers --> tests in `tests/` | `scripts/docs_numbers.py --write` (`pytest tests --collect-only`) |
 | <!-- numbers:sources_declared -->91<!-- /numbers --> declared inputs, <!-- numbers:sources_verified -->74<!-- /numbers --> verified, <!-- numbers:sources_licensed -->44<!-- /numbers --> licensed | `config/sources.yaml` entries |
 
 ## 8. Running it
@@ -164,7 +164,10 @@ demo needs the network. Doc figures are held to the code by
 - **Static demo** (Hugging Face Space): `python scripts/export_europe_web.py` and
   `python scripts/export_interactive.py --all`, then in `web/`
   `VITE_STATIC=1 VITE_BASE=/ npm run build` (prefix `MSYS_NO_PATHCONV=1` in Git Bash)
-  and upload `web/dist/` without `team9/`.
+  and, back at the repo root, `hf upload <space> web/dist . --repo-type space`. Before
+  uploading, rename `web/dist/team9/flood_map.html` to `flood_map_full.html` and copy
+  `scripts/hf_team9_map_loader.html` in its place: the Space serves files above 10 MB
+  sandboxed, so the 37 MB map opened directly downloads instead of showing.
 - **Team 9 map**: `web/public/team9/flood_map.html` (37 MB) is built by `team9/map.py`
   from Google Cloud Storage and OSM. Only the latest build is kept, in Git LFS
   (`git lfs pull`); replace it when you rebuild.
