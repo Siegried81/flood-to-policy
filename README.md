@@ -23,8 +23,8 @@ with its neighbours, and the Commission has six months to answer (R3).
 
 **Built with.** Python (rasterio, GeoPandas, pandas) over about 7.7 GiB of open data,
 FastAPI, an MCP server for agents, Streamlit and React front ends, LLM drafting with
-offline citation and number checks, Docker, Kubernetes manifests, GitHub Actions and an
-offline pytest suite.
+offline citation and number checks, Docker, Kubernetes manifests, GitHub Actions and
+<!-- numbers:tests_collected -->1,328<!-- /numbers --> offline tests in `tests/`, plus the Team 9 ones in `team9/tests`.
 
 Built for the European AI Challenge 2026 (JRC x FARI). Two answers come out of it: a
 regional brief for the Liège-Limburg-Aachen crisis coordinator

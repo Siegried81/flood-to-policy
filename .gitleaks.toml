@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Copernicus EMS place codes, not keys"
+regexTarget = "secret"
+regexes = ['''^EMSR\d{3}_AOI\d{2}$''']
