@@ -298,20 +298,28 @@ def _check_looks_like_a_translation(source: str, translated: str) -> None:
                 "Nothing is shown.")
 
 
+#: A line that is a block of its own whatever follows it: a "## heading", a heading
+#: written in bold, a table row.
+_LONE_LINE = re.compile(r"^[ \t]*(?:#+\s.*|\|.*|\*\*[^*\n]+\*\*[ \t]*)$", re.MULTILINE)
+
+
 def _sentence_pairs(source: str, translated: str) -> list[tuple[str, str]]:
     """The two texts cut into matching sentences, as finely as they line up.
 
-    Lines first, then the sentences of each line. Where the counts differ (an
-    abbreviation such as "d.w.z." ends like a sentence) that piece stays whole:
-    a wrong pairing would refuse a faithful translation.
+    Paragraphs, headings, list items and table rows first, then the sentences of
+    each. A line break inside a sentence is only a wrap and cuts nothing. Where the
+    counts differ (an abbreviation such as "d.w.z." ends like a sentence) that piece
+    stays whole: a wrong pairing would refuse a faithful translation.
     """
     def cut(a: str, b: str, pattern: str) -> list[tuple[str, str]]:
         left, right = ([p for p in re.split(pattern, t.strip()) if p.strip()] for t in (a, b))
         return list(zip(left, right)) if len(left) == len(right) else [(a, b)]
 
-    source, translated = _CITATION.sub("", source), _CITATION.sub("", translated)
-    return [pair for line in cut(source, translated, r"\n+")
-            for pair in cut(*line, r"(?<=[.!?;])\s+")]
+    source, translated = (_LONE_LINE.sub(r"\n\g<0>\n", _CITATION.sub("", text))
+                          for text in (source, translated))
+    blocks = r"\n\s*\n|\n(?=\s*(?:[-*+\u2022]|\d+[.)])\s)"
+    return [pair for block in cut(source, translated, blocks)
+            for pair in cut(*block, r"(?<=[.!?;])\s+")]
 
 
 def _negations_agree(source: str, translated: str, language: str) -> bool:

@@ -1681,7 +1681,10 @@ policy_corpus:  # the "cite or refuse" RAG corpus
     caveat: >
       187,742 B HTML, HTTP 200. An indicator page is
       updated in place: record the publication date beside any figure taken
-      from it. A copy fetched before 16 November 2026 holds the older figures.
+      from it. A copy fetched before 16 November 2026 holds the older figures, and
+      `python -m src.fetch` keeps a file that is already there: delete
+      data/raw/scrape/eea_economic_losses_indicator.html, run it again, then restart
+      the API, Streamlit and the MCP server, which hold the passages in memory.
     verified: 2026-12-25
 
   - id: eiopa_protection_gap_nutshell_2025

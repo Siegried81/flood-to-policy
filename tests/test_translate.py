@@ -330,3 +330,27 @@ def test_sentences_that_do_not_line_up_are_compared_together():
     """"d.w.z." ends like a sentence; the pairing must not refuse a right translation."""
     translate.check("Use full maps (that is, with depth). Some maps lack it [S1].",
                     "Gebruik volledige kaarten (d.w.z. met diepte). Sommige kaarten hebben die niet [S1].", "nl")
+
+
+def test_a_wrapped_line_does_not_change_the_verdict():
+    """Pasted text breaks lines anywhere, so "not" and "niet" can sit on different ones."""
+    source = "Some maps lack depth. Plans must\nnot be prioritised [S1]."
+    faithful = "Sommige kaarten missen diepte. Plannen mogen niet\nworden geprioriteerd [S1]."
+    reversed_ = "Sommige kaarten hebben geen diepte. Plannen moeten\nworden geprioriteerd [S1]."
+    for unwrap in (str, lambda text: text.replace("\n", " ")):
+        translate.check(unwrap(source), unwrap(faithful), "nl")
+        with pytest.raises(translate.TranslationFailed, match="negations"):
+            translate.check(unwrap(source), unwrap(reversed_), "nl")
+
+
+@pytest.mark.parametrize("before, after", [("## ", ""), ("**", "**"), ("| ", " |"), ("- ", ""), ("1. ", "")])
+def test_a_not_cannot_move_from_a_line_to_the_next(before, after):
+    """A heading, a table row or a list item is a block even with no blank line after it."""
+    def text(first: str, title: str, advice: str) -> str:
+        lead = before if before in ("- ", "1. ") else ""
+        return f"{first}\n\n{before}{title}{after}\n{lead}{advice}"
+
+    source = text("Some maps lack depth.", "Do not rank Hainaut", "Rank Liège first")
+    translate.check(source, text("Sommige kaarten missen diepte.", "Rangschik Henegouwen niet", "Rangschik Luik eerst"), "nl")
+    with pytest.raises(translate.TranslationFailed, match="at least one sentence"):
+        translate.check(source, text("Sommige kaarten missen diepte.", "Rangschik Henegouwen", "Rangschik Luik niet eerst"), "nl")
