@@ -136,6 +136,9 @@ changes to what a figure means in [decisions.md](decisions.md).
   `python -m src.fetch` has run, and a few acts stay unciteable (the Belgian Insurance
   Act, whose ELI robots.txt disallows). A draft under a 0.7 lexical grounding
   score is flagged in React, and every draft goes to a human ([workflow.md](workflow.md)).
+- **A valid citation does not mean the claim is right.** On 2026-12-26 a real draft drew
+  the opposite conclusion from the passage it cited, and no check saw it. Read the passage
+  before approving.
 
 ## 2. Designed and not built
 

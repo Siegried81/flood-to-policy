@@ -33,11 +33,13 @@ saying so.
 ## Verification is not a model call
 
 `rag.verify` runs offline in Python: citation markers in range, lexical grounding, every
-number found in a passage or the table (`unsupported_numbers`), a citation on every claim
-sentence (`uncited_sentences`). A model grading its own output is a second opinion from
-the same source. These checks look at form, not meaning: they miss a flipped negation, a
-claim cited to the wrong passage and a true figure on the wrong region, which is why the
-gate shows the passages, not only the scores.
+number found in a passage or the table (`unsupported_numbers`; a percentage with decimals
+may be a rounded table share), a citation on every claim sentence (`uncited_sentences`).
+A model grading its own output is a second opinion from the same source. These checks look
+at form, not meaning: they miss a flipped negation, a claim that says the opposite of the
+passage it cites (a real draft did, see [decisions.md](decisions.md), 2026-12-26), a claim
+cited to the wrong passage and a true figure on the wrong region, which is why the gate
+shows the passages, not only the scores.
 
 ## Idempotency in `src/fetch.py`
 

@@ -30,7 +30,8 @@ group. Scale words ("million", "milliard") and the count of negations are
 compared per language, because "1.2 million" -> "1,2 milliard" keeps every
 digit, and a dropped "not" keeps every figure. What none of this sees: two
 figures swapped between their regions, a direction verb flipped ("rose" ->
-"a baissé"), or any change of meaning that keeps the numbers and the negations.
+"a baissé"), a "not" added in a sentence whose "omit" or "lack" was translated
+without one, or any change of meaning that keeps the numbers and the negations.
 
 One structured call per section, same provider path as the drafting step, so a
 dead venue network falls back to the local model here too.
@@ -206,6 +207,10 @@ NEGATORS = {
 _NOT_ONLY = re.compile(
     r"\b(?:not\s+only|not\s+just|(?:(?:ne|n['’])\s*[^\W\d_]+\s+)?pas\s+seulement|"
     r"non\s+seulement|niet\s+alleen|nicht\s+nur)\b", re.IGNORECASE)
+#: English words that deny without a negation: "maps that omit depths" is faithfully
+#: "kaarten die geen dieptes bevatten" and "the lack of data" can be "sans données",
+#: so each may add one negation.
+_IMPLICIT_NEGATION = re.compile(r"\b(?:lack(?:s|ed|ing)?|omit(?:s|ted|ting)?)\b", re.IGNORECASE)
 #: The elided "ne". Spelled out before counting, so that a bare "n" (a variable,
 #: an initial, the "n°" of a regulation number) is not read as a negation.
 _ELIDED_NE = re.compile(r"\bn['’]", re.IGNORECASE)
@@ -293,6 +298,47 @@ def _check_looks_like_a_translation(source: str, translated: str) -> None:
                 "Nothing is shown.")
 
 
+def _sentence_pairs(source: str, translated: str) -> list[tuple[str, str]]:
+    """The two texts cut into matching sentences, as finely as they line up.
+
+    Lines first, then the sentences of each line. Where the counts differ (an
+    abbreviation such as "d.w.z." ends like a sentence) that piece stays whole:
+    a wrong pairing would refuse a faithful translation.
+    """
+    def cut(a: str, b: str, pattern: str) -> list[tuple[str, str]]:
+        left, right = ([p for p in re.split(pattern, t.strip()) if p.strip()] for t in (a, b))
+        return list(zip(left, right)) if len(left) == len(right) else [(a, b)]
+
+    source, translated = _CITATION.sub("", source), _CITATION.sub("", translated)
+    return [pair for line in cut(source, translated, r"\n+")
+            for pair in cut(*line, r"(?<=[.!?;])\s+")]
+
+
+def _negations_agree(source: str, translated: str, language: str) -> bool:
+    """Whether an English text and its translation can hold the same negations."""
+    # "Zero exposure" is no negation in English, and "exposition nulle" is counted
+    # as one in French because it also translates "no exposure". Each "zero" (or "null")
+    # rendered by a "nul" rather than by "zéro" is therefore expected once more. After
+    # "non" ("non-zero", "non nulle") either word says the opposite and does not count.
+    zeros = 0
+    if language == "fr":
+        def count(text: str, *wanted: str) -> int:
+            """How often one of the words appears without "non" before it."""
+            words = _words(text)
+            return sum(w in wanted and before != "non" for before, w in zip(["", *words], words))
+
+        zeros = min(max(0, count(source, "zero", "nil", "null") - count(translated, "zéro")),
+                    count(translated, "nul", "nulle", "nuls", "nulles"))
+    # "omit" and "lack" may be rendered by a negation or by a verb of the same kind,
+    # so each allows one more. The cost: a "not" added in the same sentence passes
+    # when that word was translated without a negation.
+    implicit = len(_IMPLICIT_NEGATION.findall(source))
+    readings_src = {negations(source, "en", once) + zeros + extra
+                    for once in (True, False) for extra in range(implicit + 1)}
+    readings_out = {negations(translated, language, once) for once in (True, False)}
+    return bool(readings_src & readings_out)
+
+
 def check(source: str, translated: str, language: str | None = None) -> None:
     """Raise unless every figure and every citation survived, in order.
 
@@ -352,26 +398,15 @@ def check(source: str, translated: str, language: str | None = None) -> None:
             "figure is a thousand times off - \"billion\" is 10^9 in English and "
             "10^12 in French and German."
         )
-    want, got = negations(source, "en"), negations(translated, language)
-    # "Zero exposure" is no negation in English, and "exposition nulle" is counted
-    # as one in French because it also translates "no exposure". Each "zero" (or "null")
-    # rendered by a "nul" rather than by "zéro" is therefore expected once more. After
-    # "non" ("non-zero", "non nulle") either word says the opposite and does not count.
-    zeros = 0
-    if language == "fr":
-        def count(text: str, *wanted: str) -> int:
-            """How often one of the words appears without "non" before it."""
-            words = _words(text)
-            return sum(w in wanted and before != "non" for before, w in zip(["", *words], words))
-
-        zeros = min(max(0, count(source, "zero", "nil", "null") - count(translated, "zéro")),
-                    count(translated, "nul", "nulle", "nuls", "nulles"))
-    readings_src = {negations(source, "en", once) + zeros for once in (True, False)}
-    readings_out = {negations(translated, language, once) for once in (True, False)}
-    if not readings_src & readings_out:
+    pairs = [(source, translated)]
+    if _IMPLICIT_NEGATION.search(source):
+        pairs = _sentence_pairs(source, translated)
+    if not all(_negations_agree(a, b, language) for a, b in pairs):
+        want, got = negations(source, "en"), negations(translated, language)
         raise TranslationFailed(
-            f"The negations changed: the source has {want}, the translation {got}. "
-            "A dropped or added \"not\" reverses a recommendation and reads "
+            f"The negations changed: the source has {want}, the translation {got}"
+            + (", and at least one sentence does not match its source" if len(pairs) > 1 else "")
+            + ". A dropped or added \"not\" reverses a recommendation and reads "
             "perfectly; check the translation sentence by sentence."
         )
 

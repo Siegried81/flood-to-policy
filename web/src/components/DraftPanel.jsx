@@ -212,7 +212,9 @@ export default function DraftPanel({ returnPeriod, euOnly = false, approveTokenR
           <p className="caption">
             Grounding counts shared words, not meaning: it catches an answer
             drifting away from its sources, not a subtle misreading that reuses
-            their vocabulary. Read the passages before approving.
+            their vocabulary. An invented decimal percentage passes the number check
+            when it happens to round a share of the table. Read the passages before
+            approving.
           </p>
 
           <details>

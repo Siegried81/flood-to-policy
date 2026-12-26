@@ -323,7 +323,9 @@ def test_since_2021_block_is_present_text_only_and_dated(page):
             assert any(y in b for y in ("2021", "2022", "2023", "2024", "2025", "2026"))
     # A few distinctive figures actually reach the page.
     for frag in ("about EUR 5.84 billion", "671 local projects", "50 done, 19 embedded",
-                 "EUR 612.6 million to Germany", "8 of 21 assessed Member States"):
+                 "EUR 612.6 million to Germany", "8 of 21 assessed Member States",
+                 "six Member States had not submitted their flood plans",
+                 "SWD(2025) 16", "all 21 put nature-based"):
         assert frag in text
 
 

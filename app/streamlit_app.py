@@ -1270,7 +1270,8 @@ with draft_tab:
             "Grounding counts shared words, not meaning: it catches drift away "
             "from the sources, not a subtle misreading that reuses their "
             "vocabulary. The number check finds a figure no source holds, not a "
-            "true figure attached to the wrong region, and nothing here sees a "
+            "true figure attached to the wrong region, nor an invented decimal "
+            "percentage that happens to round a share of the table, and nothing here sees a "
             "negation or a claim cited to the wrong passage. Read the passages "
             "before approving."
         )

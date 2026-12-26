@@ -2,6 +2,8 @@
 useDefault = true
 
 [[allowlists]]
-description = "Copernicus EMS place codes, not keys"
+description = "Copernicus EMS place codes in the two web map exports, not keys"
+condition = "AND"
+paths = ['''web/public/interactive/EMSR\d{3}_AOI\d{2}/meta\.json$''', '''data/processed/event_2021_web\.json$''']
 regexTarget = "secret"
 regexes = ['''^EMSR\d{3}_AOI\d{2}$''']

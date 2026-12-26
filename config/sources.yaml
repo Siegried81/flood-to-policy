@@ -1665,9 +1665,8 @@ policy_corpus:  # the "cite or refuse" RAG corpus
       climate risks, river and pluvial flooding among the eight most urgent.
     caveat: >
       HTML LANDING PAGE, HTTP 200; the report PDF's address
-      was not resolved, so the fetch stores the page and not the report. Its
-      "EUR 170 bn since 1980" for floods is a different vintage and price basis
-      from the EEA 2025 indicator - quote the indicator, never both as one figure.
+      was not resolved, so the fetch stores the page and not the report. The page
+      gives no loss figure: quote the EEA indicator below.
     verified: 2026-10-28 (landing page only)
 
   - id: eea_economic_losses_indicator
@@ -1676,13 +1675,14 @@ policy_corpus:  # the "cite or refuse" RAG corpus
     purpose: >
       EEA indicator "Economic losses from weather- and climate-related extremes
       in Europe", 14 October 2025: EUR 822 bn of losses in the EU 1980-2024, 47%
-      of them floods, hydrological losses about 15% insured. The loss figure the
-      brief should use.
+      of them floods, hydrological losses about 15% insured. Republished on
+      16 November 2026: EUR 920 bn over 1980-2025 (2025 prices), 44% floods, 15%
+      of hydrological losses insured. Quote the newer one.
     caveat: >
       187,742 B HTML, HTTP 200. An indicator page is
       updated in place: record the publication date beside any figure taken
-      from it.
-    verified: 2026-10-28
+      from it. A copy fetched before 16 November 2026 holds the older figures.
+    verified: 2026-12-25
 
   - id: eiopa_protection_gap_nutshell_2025
     url: https://www.eiopa.europa.eu/document/download/bbdc653b-e335-41f0-8293-0d8280a09855_en
@@ -1721,7 +1721,7 @@ policy_corpus:  # the "cite or refuse" RAG corpus
     purpose: >
       Assuralia (Belgian insurers' association) press release, 30 January 2023:
       EUR 2 bn paid by insurers on EUR 2.4 bn of estimated damage, EUR 1.05 bn
-      to be reimbursed by the Walloon Region.
+      to be reimbursed over time by the regions.
     caveat: >
       HTML in FRENCH, HTTP 200. The industry's own figures.
       Its four-year update page answered 404 when the research was done; the
@@ -1805,7 +1805,7 @@ policy_corpus:  # the "cite or refuse" RAG corpus
     access: scrape
     purpose: >
       RTBF, 1 July 2022: the Eupen dam's flood reserve raised from 2.8 to 7 million
-      m3, on-call engineers doubled. Brief reference [9].
+      m3, called a temporary measure, on-call engineers doubled. Brief reference [9].
     caveat: >
       Press, in FRENCH, HTTP 200 for our user agent. The official operating rule
       behind these figures was not found.
@@ -1816,7 +1816,7 @@ policy_corpus:  # the "cite or refuse" RAG corpus
     access: scrape
     purpose: >
       La DH, 9 December 2025: only one Walloon reservoir dam (Eupen, May 2023) has
-      an emergency plan, though the inquiry asked for one per dam. Brief
+      its governor-led emergency plan (PPUI), though the inquiry asked for one per dam. Brief
       reference [6].
     caveat: >
       Press, in FRENCH, HTTP 200. The parliamentary record of the question was not
@@ -1863,10 +1863,10 @@ policy_corpus:  # the "cite or refuse" RAG corpus
       which EUR 11 bn was insured (EUR 33 bn of the losses in Germany). Brief
       reference [8].
     caveat: >
-      HTML, HTTP 200. Munich Re puts Germany's insured share at EUR 8.2 bn; the
-      German insurers' association (GDV) later gives EUR 8.75 bn - quote the
-      European total only, or both German figures together.
-    verified: 2026-10-29
+      HTML, HTTP 200. Munich Re puts Germany's insured share at EUR 8.2 bn, from
+      the German insurers' association (GDV). Later, higher figures circulate
+      without a GDV page to cite: quote the European total only.
+    verified: 2026-12-25
 
   - id: bezreg_koeln_vicht_retention_basins_2023
     url: https://uvp-verbund.de/documents-ige-ng/igc_nw/265c40c2-3af1-4f40-9d8f-b45abf9b587d/2023-04-13_BekanntmUVPV_HRBsVicht.pdf
