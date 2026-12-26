@@ -885,6 +885,21 @@ def test_a_table_figure_is_supported_in_any_separator_convention():
         assert rag.unsupported_numbers("Hainaut has 26,000 exposed [S1].", [passage]) == []
 
 
+def test_a_table_share_may_be_rounded_to_the_decimals_written():
+    """The table holds shares at four decimals and a draft writes one. Flagging
+    each correct percentage would teach the reader to skip the list."""
+    table = "exposure[2]{nuts_id,total_pop,exposed_share}:\n  NL364,358402.3321,0.7082\n  NL224,246394.0449,0.6885"
+    for right in ("70.8%", "70.8 percent", "70.8 per cent", "70.8\u202f%", "70,8 %", "70.82%", "68.9%", "68.8%",
+                  "68.9-70.8%", "68.9\u201370.8 %", "68.9 to 70.8 percent"):
+        assert rag.unsupported_numbers(f"{right} are exposed [S1].", [], table) == [], right
+    for wrong in ("71.8", "70.9", "70.7", "70.83", "71", "71.0"):
+        assert rag.unsupported_numbers(f"{wrong}% are exposed [S1].", [], table) == [wrong]
+    assert rag.unsupported_numbers("67.9-70.8% are exposed [S1].", [], table) == ["67.9"]
+    # Only a percentage, and only against the table: a passage is quoted as printed.
+    assert rag.unsupported_numbers("70.8 m deep [S1].", [], table) == ["70.8"]
+    assert rag.unsupported_numbers("70.8% are exposed [S1].", [{"text": "a share of 0.7082"}]) == ["70.8"]
+
+
 def test_a_decimal_is_not_read_as_a_thousands_group_in_the_draft():
     passages = [{"text": "The depth threshold is 1.5 m."}]
     assert rag.unsupported_numbers("Water deeper than 1.5 m [S1].", passages) == []

@@ -1230,8 +1230,9 @@ document.addEventListener('DOMContentLoaded', function() {{  // run after folium
   document.getElementById('demo-save').onclick = function() {{
     var c = map.getCenter();
     demo = {{lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), zoom: map.getZoom()}};
-    try {{ localStorage.setItem(demoKey, JSON.stringify(demo)); }} catch (e) {{}}
-    demoNote.textContent = 'Demo view saved (zoom ' + demo.zoom + '): map view only; scenario results still cover the whole analysis area.';
+    var kept = true;   // storage is blocked in a sandboxed frame, as on the Hugging Face Space
+    try {{ localStorage.setItem(demoKey, JSON.stringify(demo)); }} catch (e) {{ kept = false; }}
+    demoNote.textContent = 'Demo view ' + (kept ? 'saved' : 'kept until this page is reloaded') + ' (zoom ' + demo.zoom + '): map view only; scenario results still cover the whole analysis area.';
     demoNote.hidden = false;
     demoLabel();
   }};

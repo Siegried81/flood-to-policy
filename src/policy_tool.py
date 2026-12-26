@@ -367,7 +367,7 @@ PLACE_ACTIONS = {
         "priority": "Evacuate first (1 of 3): the farthest from a shelter (855 of 1,356 have none within 500 m), and the Vesdre rises fast.",
         "shelter": "Only 37 % of the people the water reached are within 500 m of a public building on safe ground (median ~1.1 km), shelter is far for many; and 45 schools and 2 hospitals or care homes sit inside the 1-in-100 zone themselves.",
         "lever": "On the Meuse the defences hold: warn and open shelters, not a bigger dyke. On the Vesdre the water is outside the map (a small river): flash warning, local protection, managed retreat.",
-        "since": "Vesdre strategic scheme (2023), resilient bank works, Eupen dam flood reserve raised 2.8→7 M m³, but only one Walloon reservoir dam has an emergency plan (2025).",
+        "since": "Vesdre strategic scheme (2023), resilient bank works, Eupen dam flood reserve raised 2.8→7 M m³ (a temporary measure, 2022), but only one Walloon reservoir dam has its governor-led emergency plan, the PPUI (2025).",
     },
     "EMSR517_AOI09": {
         "priority": "Least warning time (2 of 3): nine in ten were outside the map and the Inde is a small, flashy river, fewer people than Liège, but the shortest lead time.",
@@ -920,7 +920,7 @@ SINCE_2021: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Reconstruction: repair cost about EUR 5.2 billion; emergency river-safety works on "
         "more than 1,000 bank sites, about 46 % done by mid-2022; resilient bank reconstruction "
         "funded (EUR 430 million recovery-plan axis 6, plus EUR 300 million of a EUR 1.1 billion "
-        "EIB loan), with about 880 km along the Vesdre planned, a plan, not yet built "
+        "EIB loan), with about 880 km along the Vesdre and its tributaries planned, a plan, not yet built "
         "(Commissariat à la Reconstruction, 1 July 2022; Walloon Government, 4 July 2022).",
         "Prevention and planning: a circular on building in flood zones in force since 1 April "
         "2022; the 2022 to 2027 flood-risk management plan (PGRI) approved 19 January 2023 with 671 "
@@ -960,13 +960,15 @@ SINCE_2021: tuple[tuple[str, tuple[str, ...]], ...] = (
         "EU Solidarity Fund (December 2022): EUR 612.6 million to Germany, EUR 87.7 million to "
         "Belgium and EUR 4.7 million to the Netherlands (Decision (EU) 2023/68).",
         "Implementation review (February 2025): only 8 of 21 assessed Member States link spatial "
-        "planning and flood-risk management in law or policy, and nature-based solutions are in "
-        "every plan but not yet taken up at scale; Belgium is asked for harmonised flood maps, "
-        "water depths on every map and explicit climate change (European Commission, COM(2025) 2).",
+        "planning and flood-risk management in law or policy, and all 21 put nature-based "
+        "solutions in some or all of their plans, with no large-scale uptake yet (European "
+        "Commission, COM(2025) 2); Belgium is asked to harmonise its three regional map viewers, "
+        "show water depths or levels on every map and make climate change explicit (European "
+        "Commission, SWD(2025) 16).",
         "Reporting gaps: about 14,000 areas of potential significant flood risk are declared "
-        "EU-wide, but five Member States had not submitted their plans by the September 2023 "
-        "cut-off, and the Commission opened proceedings over late adoption (European Commission, "
-        "COM(2025) 2).",
+        "EU-wide, but six Member States had not submitted their flood plans by the September 2023 "
+        "cut-off (Bulgaria, Cyprus, Greece, Malta, Portugal and Slovakia), and the Commission "
+        "opened proceedings over late adoption (European Commission, COM(2025) 2).",
     )),
 )
 
@@ -999,7 +1001,7 @@ NEXT_STEPS: tuple[tuple[str, str, str], ...] = (
      "Anna triggers it; national and regional civil-protection authorities send it, before the "
      "forecast rain arrives.",
      "The European flood forecast warned national authorities from 10 July 2021, yet 29 to 35 % of "
-     "residents got no warning and up to half of those warned did not know what to do "
+     "the residents surveyed in two German Länder got no warning and up to half of those warned did not know what to do "
      "(peer-reviewed survey of the July 2021 flood, 2023); the cell-broadcast basis exists since "
      "February 2022."),
     ("Do not triage on the 1-in-100-year map alone: trigger on the observed 2021 footprint joined "
@@ -1011,10 +1013,10 @@ NEXT_STEPS: tuple[tuple[str, str, str], ...] = (
      "are far from one.",
      "Municipal civil protection, this week.",
      "The shelter reach per place shown in this tool."),
-    ("Finish an emergency plan for every reservoir dam, not only the one that has it, and publish "
-     "the forecast-driven operating rule for the Vesdre dams.",
+    ("Finish the governor-led emergency plan (PPUI) for every reservoir dam, not only the one that "
+     "has it, and publish the forecast-driven operating rule for the Vesdre dams.",
      "Provincial governors and the Walloon waterways administration.",
-     "The inquiry asked for a plan for every reservoir dam; only one exists; the independent "
+     "The inquiry asked for a plan for every reservoir dam; only one PPUI exists; the independent "
      "review (6 December 2021) asked for a legal dam-safety framework and forecast-driven "
      "operation."),
     ("Publish the updated Vesdre strategic scheme, give the hazard map real weight in building "
@@ -1022,15 +1024,16 @@ NEXT_STEPS: tuple[tuple[str, str, str], ...] = (
      "The Walloon territory and environment administration.",
      "The scheme (2023) binds no commune and its promised update is still unpublished; \"about "
      "880 km\" is a 2022 plan."),
-    ("Harmonise the regional flood-map viewers, put water depths on every hazard map, state "
+    ("Harmonise the regional flood-map viewers, put water depths or levels on every hazard map, state "
      "climate change, and set quantified, time-bound objectives before the next plan.",
      "The three Belgian regions, before the 22 December 2027 plan review.",
-     "The Commission's assessment of Belgium under the Floods Directive (COM(2025) 2)."),
+     "The Commission's assessment of Belgium under the Floods Directive (SWD(2025) 16)."),
     ("Make cross-border coordination operational on the Meuse and the Vesdre–Rur, not only "
      "planned: shared data, joint forecasting, a common area vision.",
      "The Belgian, German and Dutch basin authorities.",
      "The Dutch policy table asked for cooperation on all cross-border waters (2022); the "
-     "Commission asks all three states for clearer international coordination (COM(2025) 2)."),
+     "Commission asks every Member State to improve transboundary cooperation (COM(2025) 2) and "
+     "Germany to detail its coordination in international basins (SWD(2025) 25)."),
 )
 
 #: Decision-facing warnings: the few cautions a user must hold BEFORE acting on the
@@ -1041,7 +1044,7 @@ WARNINGS: tuple[str, ...] = (
     "it.",
     "Outside a mapped area means not mapped, not dry. Absence of colour on a map is missing data, "
     "not safety.",
-    "Works funded are not works finished. \"About 880 km\" of resilient Vesdre banks is a 2022 "
+    "Works funded are not works finished. \"About 880 km\" of resilient banks on the Vesdre and its tributaries is a 2022 "
     "plan; no official source confirms how many kilometres are built.",
     "A 1-in-100-year design is not a guarantee. The Ahrweiler district counts as protected to the "
     "1-in-100-year flood, and the Ahr flooded in 2021.",

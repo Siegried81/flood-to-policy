@@ -445,10 +445,16 @@ def _source_values(token: str, table: bool = False) -> set[float]:
     return values
 
 
+#: The percent sign, or the word: "18%", "18 percent", "18 per cent". The first
+#: number of a range is a percentage too: "68.9-70.8%", "68.9 to 70.8 %".
+_PERCENT_RE = re.compile(
+    r"(?:\s?(?:[-\u2010-\u2013]|to\b)\s?\d+(?:[.,]\d+)?)?\s?(?:%|per\s?cent\b)", re.IGNORECASE)
+
+
 def _figures(text: str) -> list[tuple[str, bool]]:
-    """Each number in `text` as written, with whether a percent sign follows it."""
+    """Each number in `text` as written, with whether it is a percentage."""
     text = _CITATION_RE.sub(" ", normalise_citations(text))
-    return [(m.group(1), text[m.end():m.end() + 2].lstrip("   ").startswith("%"))
+    return [(m.group(1), bool(_PERCENT_RE.match(text, m.end())))
             for m in _FIGURE_RE.finditer(text)]
 
 
@@ -461,17 +467,23 @@ def unsupported_numbers(answer: str, passages: list[dict], table_text: str = "")
     A number is the claim a public authority acts on, so it is checked on its
     own, by value: "26,000" in the draft matches "26000", "26 000" and
     "26000.0" in a source. A percentage also matches its fraction, because the
-    table stores shares as 0-1 and a draft writes them as "18%".
+    table stores shares as 0-1 and a draft writes them as "18%", and a share of
+    the table rounded to the decimals written: "70.8%" for 0.7082. A whole
+    percentage ("71%") must be exact: a table holds so many shares that most
+    invented ones would round to one of them. A passage gets no rounding, its
+    figures are quoted as printed.
 
     What this does not catch, and the UI has to say: a number that IS in a
     source but attached to the wrong thing ("Hainaut 4,000; Namur 26,000" with
     the two swapped), a sign ("-5%" against "+5%"; a source mostly writes it in
-    words, "a 5% decrease"), a number written out in words, and a rounded figure that
-    is right ("about 26,000" for 25,873 is flagged, a false alarm the reader
-    resolves). It is a list of figures to check by eye, not a verdict.
+    words, "a 5% decrease"), a number written out in words, a rounded figure that
+    is right but is not such a share ("about 26,000" for 25,873 is flagged, a
+    false alarm the reader resolves), and an invented percentage that happens to
+    round one of the shares. It is a list of figures to check by eye, not a verdict.
     """
     sources = [*(p["text"] for p in passages), table_text]
     reference: set[float] = set()
+    shares: list[float] = []
     for i, text in enumerate(sources):
         is_table = i == len(passages)
         if not is_table:
@@ -479,7 +491,10 @@ def unsupported_numbers(answer: str, passages: list[dict], table_text: str = "")
             text = " ; ".join([text, *(m.group().replace(",", ", ")
                                       for m in _LISTED_RE.finditer(text))])
         for token, _ in _figures(text):
-            reference.update(round(v, 9) for v in _source_values(token, is_table))
+            values = _source_values(token, is_table)
+            reference.update(round(v, 9) for v in values)
+            if is_table:
+                shares.extend(v * 100 for v in values if 0 < v < 1)
     missing = []
     for token, percent in _figures(answer):
         value = _draft_value(token)
@@ -490,6 +505,11 @@ def unsupported_numbers(answer: str, passages: list[dict], table_text: str = "")
             if percent:
                 candidates.add(round(value / 100, 9))
             supported = bool(candidates & reference)
+            decimals = token.replace(",", ".").partition(".")[2]
+            if percent and decimals and not supported:
+                # Half a unit of the last decimal written, so a tie passes either way.
+                half = 0.5 / 10 ** len(decimals)
+                supported = any(abs(value - share) <= half + 1e-9 for share in shares)
         if not supported and token not in missing:
             missing.append(token)
     return missing
