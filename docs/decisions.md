@@ -163,4 +163,20 @@ quoted from an older run can be placed.
 - When one Groq key is rate-limited and the other is refused, the local model answers. The refusal used to stop the draft. Both UIs now show which model wrote a draft, and why the usual one did not.
 - The July 2021 view said at every place that most of the people reached lived outside the zone. That holds for 5 of the 13; the others now show their own share. Its footer names the texts and figures typed by hand.
 - The climate tab counts only the regions it can rank: 839 instead of 846 for 2071-2100. The vulnerability ranking is marked out of date when any choice changes, not only the return period.
-- `merged_ids` in Team 9's `shelter_candidates.csv` will also list the records found inside a larger outline, from the next run of `team9/shelters.py`. The candidates kept are the same.
+- `merged_ids` in Team 9's `shelter_candidates.csv` also lists the records found inside a larger outline. The column was rebuilt on 2026-12-25 from the OpenStreetMap state of 29 October 2026, the date of the published list: 232 rows now carry merged ids, against 32 before. The 6,142 candidates and every other column are the same.
+
+### 2026-12-25: Quoted figures checked against their sources
+- Every amount and count the July 2021 view and the policy tool quote from an outside document was read again in that document. The amounts held; these statements did not:
+  - Six Member States, not five, had sent no flood plan by the September 2023 cut-off: Slovakia sent its river basin plans only.
+  - The recommendations to Belgium come from SWD(2025) 16, not COM(2025) 2, and ask for water depths or levels.
+  - The Commission asks every Member State for better transboundary cooperation and Germany for detail on it. It does not ask Belgium, Germany and the Netherlands alike.
+  - The 880 km of resilient banks cover the Vesdre and its tributaries. The larger Eupen reserve was announced as temporary. The missing dam plans are the governors' (PPUI); the operators' internal plans exist.
+  - The 29 to 35 % without a warning are survey respondents in two German Länder.
+- The EEA loss indicator was republished on 16 November 2026: EUR 920 bn over 1980-2025, 44 % from floods. No page of the tool quotes it. `sources.yaml` drops two amounts it gave without a source (EUR 170 bn, EUR 8.75 bn).
+
+### 2026-12-26: Two checks that refused correct text
+- **A rounded table share is a supported figure.** `unsupported_numbers` wanted the exact value, and the table holds shares at four decimals: "70.8 %" for 0.7082 was flagged. On the 15 most exposed regions at RP100, 13 of the 15 correct one-decimal percentages were flagged, now none. The cost: of all one-decimal percentages from 1 to 80, 7 % match a figure of that table by chance, against 3 % before (19 % against 9 % with 68 rows).
+- "70.8 percent" and "70.8 per cent" are read as percentages, like "70.8 %". So are both numbers of a range ("68.9-70.8 %").
+- A whole percentage must still be exact. With rounding, 56 % of the whole numbers from 1 to 80 would have passed on 68 rows, against 36 %.
+- **"Omit" and "lack" may become a negation in translation.** Groq's Dutch for "maps that omit" and "a map lacking" was "geen" and "zonder", and the check refused it (0 negations against 2). Each of these English words, "the lack of" included, now allows one more, in its own sentence only. The cost: a "not" added in that same sentence passes when the word was translated without a negation. Sentences that do not line up between the two languages are compared as one block, so there the allowance covers the block. A block is a paragraph, a heading, a list item or a table row; a line break inside a sentence does not count, because pasted text is wrapped anywhere.
+- **No check sees a claim that reverses its source.** A real Groq draft said a Walloon map without water depths misplaced many deaths, cited `[S1]`, and advised switching to the map that meets the Floods Directive. The passage (Thieken et al. 2026) says that with that map about 50 to 75 % of the deaths would lie outside the hazard zone, as in the two German regions. The citation was valid, no figure was wrong, and three languages translated the error faithfully. The prompt and the checks stay as they are: the person who approves reads the cited passage.

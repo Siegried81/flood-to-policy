@@ -286,3 +286,71 @@ def test_null_values_translated_as_valeurs_nulles_add_no_negation():
 def test_a_reversed_zero_is_refused(source, translated):
     with pytest.raises(translate.TranslationFailed, match="negations"):
         translate.check(source, translated, "fr")
+
+
+@pytest.mark.parametrize("language, faithful, added_not", [
+    ("fr", "Les cartes qui n'indiquent pas la profondeur sous-estiment le risque, comme une carte sans niveaux d'eau [S1].",
+     "Les cartes qui n'indiquent pas la profondeur ne sous-estiment pas le risque, comme une carte sans niveaux d'eau [S1]."),
+    ("nl", "Kaarten die geen diepte tonen onderschatten het risico, zoals een kaart zonder waterstanden [S1].",
+     "Kaarten die geen diepte tonen onderschatten het risico niet, zoals een kaart zonder waterstanden [S1]."),
+    ("de", "Karten, die keine Tiefe zeigen, unterschätzen das Risiko, wie eine Karte ohne Wasserstände [S1].",
+     "Karten, die keine Tiefe zeigen, unterschätzen das Risiko nicht, wie eine Karte ohne Wasserstände [S1]."),
+])
+def test_omit_and_lack_may_be_translated_by_a_negation(language, faithful, added_not):
+    """A denial held by a verb in English is often a "geen" or a "sans" in the
+    target; one negation more than those words explain is still refused."""
+    source = "Maps that omit depth underestimate the risk, like a map lacking water levels [S1]."
+    translate.check(source, faithful, language)
+    with pytest.raises(translate.TranslationFailed, match="negations"):
+        translate.check(source, added_not, language)
+
+
+def test_omit_and_lack_may_also_keep_a_verb():
+    """The extra negation is allowed, not required."""
+    translate.check("Some maps lack depth [S1].", "Certaines cartes manquent de profondeur [S1].", "fr")
+
+
+@pytest.mark.parametrize("language, faithful, reversed_", [
+    ("fr", "On manque de données [S1]. Les plans doivent être priorisés [S2].",
+     "On manque de données [S1]. Les plans ne doivent pas être priorisés [S2]."),
+    ("nl", "Er is een gebrek aan gegevens [S1]. Plannen moeten voorrang krijgen [S2].",
+     "Er is een gebrek aan gegevens [S1]. Plannen moeten geen voorrang krijgen [S2]."),
+    ("de", "Es mangelt an Daten [S1]. Pläne sollten Vorrang haben [S2].",
+     "Es mangelt an Daten [S1]. Pläne sollten keinen Vorrang haben [S2]."),
+])
+def test_a_lack_in_one_sentence_does_not_excuse_a_not_in_another(language, faithful, reversed_):
+    """The extra negation belongs to the sentence that holds the word."""
+    source = "There is a lack of data [S1]. Plans should be prioritised [S2]."
+    translate.check(source, faithful, language)
+    with pytest.raises(translate.TranslationFailed, match="at least one sentence"):
+        translate.check(source, reversed_, language)
+
+
+def test_sentences_that_do_not_line_up_are_compared_together():
+    """"d.w.z." ends like a sentence; the pairing must not refuse a right translation."""
+    translate.check("Use full maps (that is, with depth). Some maps lack it [S1].",
+                    "Gebruik volledige kaarten (d.w.z. met diepte). Sommige kaarten hebben die niet [S1].", "nl")
+
+
+def test_a_wrapped_line_does_not_change_the_verdict():
+    """Pasted text breaks lines anywhere, so "not" and "niet" can sit on different ones."""
+    source = "Some maps lack depth. Plans must\nnot be prioritised [S1]."
+    faithful = "Sommige kaarten missen diepte. Plannen mogen niet\nworden geprioriteerd [S1]."
+    reversed_ = "Sommige kaarten hebben geen diepte. Plannen moeten\nworden geprioriteerd [S1]."
+    for unwrap in (str, lambda text: text.replace("\n", " ")):
+        translate.check(unwrap(source), unwrap(faithful), "nl")
+        with pytest.raises(translate.TranslationFailed, match="negations"):
+            translate.check(unwrap(source), unwrap(reversed_), "nl")
+
+
+@pytest.mark.parametrize("before, after", [("## ", ""), ("**", "**"), ("| ", " |"), ("- ", ""), ("1. ", "")])
+def test_a_not_cannot_move_from_a_line_to_the_next(before, after):
+    """A heading, a table row or a list item is a block even with no blank line after it."""
+    def text(first: str, title: str, advice: str) -> str:
+        lead = before if before in ("- ", "1. ") else ""
+        return f"{first}\n\n{before}{title}{after}\n{lead}{advice}"
+
+    source = text("Some maps lack depth.", "Do not rank Hainaut", "Rank Liège first")
+    translate.check(source, text("Sommige kaarten missen diepte.", "Rangschik Henegouwen niet", "Rangschik Luik eerst"), "nl")
+    with pytest.raises(translate.TranslationFailed, match="at least one sentence"):
+        translate.check(source, text("Sommige kaarten missen diepte.", "Rangschik Henegouwen", "Rangschik Luik niet eerst"), "nl")
