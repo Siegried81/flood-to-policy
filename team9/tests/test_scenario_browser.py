@@ -184,6 +184,18 @@ def test_demo_view_does_not_touch_the_scenario(page, scenario):
     assert state(page) == before
 
 
+def test_demo_view_says_when_it_will_not_survive_a_reload(page):
+    """The Hugging Face frame has no storage: the note must not promise a save the browser refused."""
+    page.click("#demo-save")
+    assert page.inner_text("#demo-note").startswith("Demo view saved (zoom ")
+    page.evaluate("() => { window._setItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('blocked'); }; }")
+    try:
+        page.click("#demo-save")
+        assert page.inner_text("#demo-note").startswith("Demo view kept until this page is reloaded (zoom ")
+    finally:
+        page.evaluate("() => { Storage.prototype.setItem = window._setItem; }")
+
+
 def test_filters_change_display_not_allocation(page, scenario):
     page.click("button[data-tab=candidates]")
     page.click("button[data-focus=inside]")

@@ -174,6 +174,9 @@ quoted from an older run can be placed.
   - The 29 to 35 % without a warning are survey respondents in two German Länder.
 - The EEA loss indicator was republished on 16 November 2026: EUR 920 bn over 1980-2025, 44 % from floods. No page of the tool quotes it. `sources.yaml` drops two amounts it gave without a source (EUR 170 bn, EUR 8.75 bn).
 
+### 2026-12-26: The Team 9 map on the Space runs without browser storage
+- The page that opens the map on the Hugging Face Space runs it in an isolated frame, so its scripts cannot reach the demo around it. The cost: a demo view saved there is lost on reload. The note under the button now says so, instead of "saved". The built `flood_map.html` was edited to match, not rebuilt.
+
 ### 2026-12-26: Two checks that refused correct text
 - **A rounded table share is a supported figure.** `unsupported_numbers` wanted the exact value, and the table holds shares at four decimals: "70.8 %" for 0.7082 was flagged. On the 15 most exposed regions at RP100, 13 of the 15 correct one-decimal percentages were flagged, now none. The cost: of all one-decimal percentages from 1 to 80, 7 % match a figure of that table by chance, against 3 % before (19 % against 9 % with 68 rows).
 - "70.8 percent" and "70.8 per cent" are read as percentages, like "70.8 %". So are both numbers of a range ("68.9-70.8 %").
