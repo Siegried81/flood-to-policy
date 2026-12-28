@@ -21,25 +21,25 @@ xarray>=2026.12.0      # src/efas.py, src/hera.py: lazy NetCDF slices
 netCDF4>=1.7.6
 
 # App + maps
-streamlit>=1.68.0
+streamlit>=1.69.0
 Pillow>=13.0.0        # src/story_maps.py composites the basemap PNGs
 
 # LLM layer
 tiktoken>=0.14.0
 requests>=2.34.2
-anthropic>=2.23.0      # asked first when ANTHROPIC_API_KEY is set
+anthropic>=2.25.0      # asked first when ANTHROPIC_API_KEY is set
 pyyaml>=6.0.5
 python-dotenv>=1.2.4
 
 # API for the React UI
-fastapi>=0.168.3
+fastapi>=0.168.5
 pydantic>=2.14.4       # imported directly by api/main.py, not only through fastapi
 uvicorn>=0.58.0
 # Not imported here: floors on what fastapi and streamlit pull in, their first releases without known CVEs.
 starlette>=1.11.2
-python-multipart>=0.0.36
-pypdf>=7.4.1          # the policy corpus includes PDFs
-pyarrow>=26.0.1       # parquet keeps dtypes; CSV loses a NUTS code's leading zero
+python-multipart>=0.0.37
+pypdf>=7.4.2          # the policy corpus includes PDFs
+pyarrow>=27.0.0       # parquet keeps dtypes; CSV loses a NUTS code's leading zero
 
 # Agent access: intent-based MCP tools (api/mcp_server.py)
-mcp>=2.3.0
+mcp>=2.4.1
