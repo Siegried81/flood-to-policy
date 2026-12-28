@@ -38,6 +38,10 @@ runs with `HOSTED=1`, so drafting and translation are switched off there). To ru
 locally, `docker compose up --build` and open http://localhost:8501. No API key is needed
 for the maps and tables.
 
+The Streamlit version is online too: https://flood-to-policy.streamlit.app/ (it sleeps when nobody
+uses it, so click the wake-up button first). Docker image:
+[`siegried/flood-to-policy`](https://hub.docker.com/r/siegried/flood-to-policy).
+
 [![Warn-order, the shelter gap and who to call across the border](docs/screenshots/react_anna_decision.png)](docs/screenshots/react_anna_decision.png)
 
 The interactive map is Team 9's work ([`team9/`](team9/),
